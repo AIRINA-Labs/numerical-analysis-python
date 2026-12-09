@@ -1,0 +1,13 @@
+[
+  {
+    "listing": "/index.html",
+    "items": [
+      "/lectures/01-errors-conditioning.html",
+      "/lectures/02-root-finding.html",
+      "/lectures/03-interpolation.html",
+      "/lectures/04-integration.html",
+      "/lectures/05-odes.html",
+      "/labs/01-root-finding.html"
+    ]
+  }
+]
