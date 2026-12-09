@@ -1,0 +1,45 @@
+---
+title: "Resources"
+---
+
+## Canonical textbooks
+
+- **Burden, Faires, Burden, *Numerical Analysis***. The workhorse undergraduate text; full proofs and plenty of worked examples.
+- **Trefethen, Bau, *Numerical Linear Algebra***. The reference for conditioning, stability, and matrix methods. Free preview: <https://people.maths.ox.ac.uk/trefethen/text.html>.
+- **Heath, *Scientific Computing: An Introductory Survey***. Broad, readable, excellent for self-study.
+- **Nocedal, Wright, *Numerical Optimization***. Companion for the optimisation half of applied numerics.
+
+## Python stack
+
+| Package | Role |
+|---|---|
+| `numpy` | Arrays, basic linear algebra |
+| `scipy.optimize` | Root finding, minimisation |
+| `scipy.integrate` | Quadrature, ODEs |
+| `scipy.interpolate` | Splines, Lagrange, barycentric |
+| `scipy.linalg` | Advanced linear algebra (LAPACK bindings) |
+| `scipy.sparse` | Sparse matrices + solvers |
+| `matplotlib` | Plotting (convergence curves, solution trajectories) |
+| `sympy` | Symbolic sanity checks of numerical results |
+| `numba` / `jax` | When pure NumPy is too slow |
+
+## Related AIRINA courses
+
+- [Linear Algebra with Julia](https://airina-labs.github.io/linear-algebra-julia/) — the decomposition machinery under direct solvers
+- [Machine Learning](https://airina-labs.github.io/machine-learning/) — where numerical optimisation shows up in anger (SGD, L-BFGS, Newton–CG)
+- [TDA](https://airina-labs.github.io/tda/) — persistent-homology computation is numerically subtle
+- [EDO](https://airina-labs.github.io/courses/academic/edo/) · [EDP](https://airina-labs.github.io/courses/academic/edp/) — the maths of what we're approximating
+
+## Datasets and problems to practise on
+
+- **Smooth root-finding**: polynomials of your own construction — vary multiplicity, see Newton break.
+- **Stiff ODE**: the Van der Pol oscillator at high $\mu$. Compare `RK45` vs `BDF`.
+- **Quadrature stress test**: $\int_0^\infty e^{-x^2} \cos(10 x) \, dx$. Compare `quad`, `fixed_quad`, and Monte Carlo.
+- **Interpolation pathology**: fit degree-20 polynomial to $f(x) = \tfrac{1}{1 + 25 x^2}$ on $[-1, 1]$ with equally spaced nodes. Observe Runge's phenomenon. Switch to Chebyshev nodes.
+
+## Suggested exercise sequence
+
+1. Reproduce Lab 1 on $f(x) = \cos(x) - x$ (a classical textbook root). Compare convergence rates.
+2. Implement adaptive Simpson from scratch; compare to `scipy.integrate.quad` on an oscillatory integrand.
+3. Write a natural cubic spline solver by hand (tridiagonal system). Compare to `CubicSpline`.
+4. Integrate the Lotka–Volterra ODE with explicit Euler and with RK4. Plot phase portraits; compare energy drift.

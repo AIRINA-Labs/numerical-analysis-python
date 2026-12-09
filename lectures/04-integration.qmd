@@ -1,0 +1,59 @@
+---
+title: "4 · Numerical integration"
+subtitle: "Quadrature rules, adaptive strategies, and when Monte Carlo wins"
+---
+
+::: {.callout-warning}
+### Status
+Draft outline — full content to follow.
+:::
+
+## The problem
+
+Compute $\int_a^b f(x) \, dx$ when the antiderivative is unknown or inconvenient. Three families of methods, ordered by sophistication.
+
+## Newton–Cotes (closed forms)
+
+Approximate $f$ by a polynomial through equally spaced nodes, integrate the polynomial exactly.
+
+- **Trapezoidal rule**: error $O(h^2)$ for smooth $f$.
+- **Simpson's rule**: error $O(h^4)$. Free lunch over trapezoidal.
+- **Simpson's 3/8 and higher**: diminishing returns, numerical stability worse.
+
+```python
+from scipy.integrate import trapezoid, simpson
+```
+
+## Gauss quadrature
+
+Choose node *positions* as well as weights. For smooth integrands, $n$-point Gauss–Legendre is exact on polynomials of degree $\le 2n-1$ — twice the degree of Newton–Cotes with $n$ points.
+
+```python
+from scipy.integrate import fixed_quad   # Gauss-Legendre
+I, _ = fixed_quad(f, a, b, n=10)
+```
+
+## Adaptive quadrature
+
+Split the interval; estimate the error on each subinterval; refine where the error is largest. `scipy.integrate.quad` is Fortran QUADPACK — adaptive, robust, usually the right default.
+
+```python
+from scipy.integrate import quad
+I, err_est = quad(f, a, b)
+```
+
+## When Monte Carlo wins
+
+- **High dimension.** Quadrature has error $O(n^{-p/d})$ in $d$ dimensions; Monte Carlo has $O(n^{-1/2})$ regardless of $d$. For $d \gtrsim 5$, MC is already competitive; for $d \gtrsim 10$, MC dominates.
+- **Discontinuous or badly behaved integrands.** Adaptive quadrature can thrash; MC degrades gracefully.
+- **Expectation computations in ML** (variational inference, RL returns): MC + importance sampling is the only game in town.
+
+```python
+# Simple Monte Carlo estimate of ∫_0^1 f(x) dx
+samples = np.random.random(10_000)
+I_mc = np.mean(f(samples))
+```
+
+## Next
+
+→ [Lecture 5 · Numerical ODEs](05-odes.qmd)

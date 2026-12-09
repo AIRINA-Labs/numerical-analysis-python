@@ -1,0 +1,61 @@
+---
+title: "3 · Interpolation and approximation"
+subtitle: "From discrete samples back to a continuous function"
+---
+
+::: {.callout-warning}
+### Status
+Draft outline — full content to follow.
+:::
+
+## Two different problems with the same name
+
+- **Interpolation**: given $(x_i, y_i)$, find a function $g$ with $g(x_i) = y_i$ exactly at every node. Nodes are sacred.
+- **Approximation**: given $(x_i, y_i)$ possibly noisy, find a function $g$ close to the data in some average sense. Nodes are negotiable.
+
+Choose interpolation when nodes are exact (grid points of a PDE solver). Choose approximation when nodes have noise (measurements, observations).
+
+## Polynomial interpolation
+
+Lagrange form: a unique polynomial of degree $\le n$ passes through $n+1$ nodes.
+
+$$
+p(x) = \sum_{i=0}^n y_i \prod_{j \ne i} \frac{x - x_j}{x_i - x_j}.
+$$
+
+**Runge's phenomenon**: for equally spaced nodes on a wide interval, high-degree polynomials oscillate wildly near the endpoints. Mitigation: use **Chebyshev nodes** (clustered near endpoints) or go to splines.
+
+```python
+import numpy as np
+from scipy.interpolate import lagrange
+```
+
+## Splines
+
+Piecewise polynomials with continuity constraints at the knots. Natural cubic spline: $C^2$ everywhere, no oscillation, excellent default for smooth data.
+
+```python
+from scipy.interpolate import CubicSpline
+cs = CubicSpline(x, y, bc_type="natural")
+```
+
+## Least-squares approximation
+
+For noisy data, minimise $\sum (p(x_i) - y_i)^2$ over polynomials of degree $\le d$. Closed-form via normal equations (Cholesky) or QR — see the [Linear Algebra with Julia course, Lecture 4](https://airina-labs.github.io/linear-algebra-julia/lectures/04-decompositions.html).
+
+```python
+coefs = np.polyfit(x, y, deg=3)
+```
+
+## Which method, when
+
+| Nodes | Data quality | Reach for |
+|---|---|---|
+| Equally spaced, few | Exact | Lagrange polynomial |
+| Any spacing, many | Exact | Cubic spline |
+| Any spacing | Noisy | Polynomial LS or smoothing spline |
+| Oscillatory function | Exact | Trigonometric (FFT) or Chebyshev |
+
+## Next
+
+→ [Lecture 4 · Numerical integration](04-integration.qmd)

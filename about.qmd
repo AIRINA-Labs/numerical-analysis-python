@@ -1,0 +1,48 @@
+---
+title: "About this course"
+---
+
+## Scope and audience
+
+An upper-undergraduate / early-graduate course on **numerical analysis**, taught in Python and delivered open-access by [AIRINA Labs](https://airina-labs.github.io/AIRINA-Labs/).
+
+## Prerequisites
+
+| Topic | Level needed |
+|---|---|
+| Calculus | Single variable + a little multivariable |
+| Linear algebra | Matrices, systems $Ax = b$, eigenvalues |
+| Python | numpy / matplotlib fluency |
+| Analysis | Helpful (continuity, derivatives, Taylor) — not strictly required |
+
+## Software
+
+```bash
+# Install Python 3.11+ and the stack
+pip install numpy scipy matplotlib jupyter
+# Optional: pip install sympy for symbolic sanity checks
+```
+
+A pinned `requirements.txt` will ship once labs stabilise.
+
+## Licence
+
+- Content: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Code: MIT
+
+## Citation
+
+```bibtex
+@misc{airina2026napython,
+  title        = {Numerical Analysis with Python},
+  author       = {{AIRINA Labs}},
+  year         = {2026},
+  howpublished = {\url{https://airina-labs.github.io/numerical-analysis-python/}},
+  note         = {Open-access course site}
+}
+```
+
+## Related
+
+- [Full catalogue](https://airina-labs.github.io/courses/) · [Linear Algebra with Julia](https://airina-labs.github.io/linear-algebra-julia/) · [ML](https://airina-labs.github.io/machine-learning/) · [MLOps](https://airina-labs.github.io/mlops/) · [TDA](https://airina-labs.github.io/tda/)
+- [Numerical Analysis PDF notes (FR + EN)](https://airina-labs.github.io/courses/academic/analyse-numerique/) — self-contained textbook companion

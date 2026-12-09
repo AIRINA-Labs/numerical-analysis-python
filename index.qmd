@@ -1,0 +1,57 @@
+---
+title: "Numerical Analysis with Python"
+subtitle: "A course by AIRINA Labs — classical methods, NumPy/SciPy labs, error analysis as a first-class citizen"
+author: "AIRINA Labs"
+date: last-modified
+listing:
+  - id: lectures-list
+    contents:
+      - lectures/*.qmd
+    type: table
+    fields: [title, subtitle]
+    sort: "filename"
+    sort-ui: false
+    filter-ui: false
+  - id: labs-list
+    contents:
+      - labs/*.qmd
+    type: table
+    fields: [title, subtitle]
+    sort: "filename"
+    sort-ui: false
+    filter-ui: false
+format:
+  html:
+    toc: false
+    page-layout: full
+---
+
+## What this course is
+
+**Numerical analysis is the discipline of doing mathematics on a machine honestly.** Analytical solutions are rare; floating-point is inexact; good algorithms differ from bad ones by orders of magnitude in both runtime and accuracy. This course covers the classical methods — root finding, interpolation, integration, ODE solvers — with error analysis as a first-class citizen rather than an afterthought.
+
+Python is the host language. NumPy and SciPy do the heavy lifting; the labs build everything from scratch first (to see what the library *does*), then benchmark the hand-rolled version against the SciPy equivalent.
+
+## How to use this site
+
+- **Lectures** cover the methods with proofs of convergence, error estimates, and small Python snippets.
+- **Labs** are runnable notebooks — each one implements a method from scratch, visualises its behaviour, and compares it to the SciPy baseline.
+- **Resources** collects canonical references and the SciPy ecosystem.
+
+## Lectures
+
+::: {#lectures-list}
+:::
+
+## Labs
+
+::: {#labs-list}
+:::
+
+## Where this fits
+
+One course from the [AIRINA Labs catalogue](https://airina-labs.github.io/courses/). Natural companions:
+
+- [**Linear Algebra with Julia**](https://airina-labs.github.io/linear-algebra-julia/) — the linear-systems and decomposition machinery under many numerical methods
+- [**Machine Learning**](https://airina-labs.github.io/machine-learning/) — where you reach for numerical optimisation, root finding, and quadrature inside model training
+- [**TDA**](https://airina-labs.github.io/tda/) — persistence computation is numerically subtle; stability depends on conditioning

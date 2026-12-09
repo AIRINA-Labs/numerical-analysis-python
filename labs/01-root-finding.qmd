@@ -1,0 +1,149 @@
+---
+title: "Lab 1 · Three root-finders compared"
+subtitle: "Bisection, Newton, secant — on the same function, measuring what each one costs"
+---
+
+## Goal
+
+Implement **bisection**, **Newton**, and **secant** from scratch; apply all three to the same function; plot their error-vs-iteration curves on a log scale so the convergence rates are visible; compare timings against `scipy.optimize.brentq`.
+
+By the end you should see three straight lines on a log plot, with very different slopes — linear, superlinear, and quadratic.
+
+## 1. Setup
+
+```python
+import numpy as np
+import matplotlib.pyplot as plt
+import time
+from scipy.optimize import brentq
+```
+
+## 2. The test function
+
+$f(x) = x^3 - 2x - 5$. Simple cubic, has exactly one real root near $x^* \approx 2.0946$. Derivative $f'(x) = 3x^2 - 2$.
+
+```python
+def f(x):  return x**3 - 2*x - 5
+def df(x): return 3*x**2 - 2
+
+# Ground truth from a very tight bracketed solver
+x_star = brentq(f, 1, 3, xtol=1e-16, rtol=1e-16)
+print(f"x* = {x_star:.16f}")
+```
+
+## 3. Instrumented bisection
+
+Return the full history of iterates so we can plot convergence.
+
+```python
+def bisection(f, a, b, tol=1e-14, max_iter=100):
+    history = []
+    fa, fb = f(a), f(b)
+    assert fa * fb < 0
+    for _ in range(max_iter):
+        c = (a + b) / 2
+        history.append(c)
+        fc = f(c)
+        if abs(fc) < tol:
+            return c, history
+        if fa * fc < 0:
+            b, fb = c, fc
+        else:
+            a, fa = c, fc
+    return c, history
+```
+
+## 4. Instrumented Newton
+
+```python
+def newton(f, df, x0, tol=1e-14, max_iter=50):
+    history = [x0]
+    x = x0
+    for _ in range(max_iter):
+        fx = f(x)
+        if abs(fx) < tol:
+            return x, history
+        x = x - fx / df(x)
+        history.append(x)
+    return x, history
+```
+
+## 5. Instrumented secant
+
+```python
+def secant(f, x0, x1, tol=1e-14, max_iter=60):
+    history = [x0, x1]
+    f0, f1 = f(x0), f(x1)
+    for _ in range(max_iter):
+        if abs(f1) < tol:
+            return x1, history
+        x2 = x1 - f1 * (x1 - x0) / (f1 - f0)
+        history.append(x2)
+        x0, f0 = x1, f1
+        x1, f1 = x2, f(x2)
+    return x1, history
+```
+
+## 6. Run all three
+
+```python
+_, hist_b = bisection(f, 1.0, 3.0)
+_, hist_n = newton(f, df, 2.5)
+_, hist_s = secant(f, 1.0, 3.0)
+
+err_b = [abs(x - x_star) for x in hist_b]
+err_n = [abs(x - x_star) for x in hist_n]
+err_s = [abs(x - x_star) for x in hist_s]
+
+print(f"Bisection iterations: {len(hist_b)}")
+print(f"Newton iterations:    {len(hist_n)}")
+print(f"Secant iterations:    {len(hist_s)}")
+```
+
+Expected: bisection ~50, Newton ~5, secant ~8.
+
+## 7. Plot
+
+```python
+fig, ax = plt.subplots(figsize=(7, 4.5))
+ax.semilogy(err_b, "-o", ms=4, label="Bisection (linear)")
+ax.semilogy(err_n, "-s", ms=4, label="Newton (quadratic)")
+ax.semilogy(err_s, "-^", ms=4, label="Secant (superlinear)")
+ax.set_xlabel("Iteration")
+ax.set_ylabel(r"$|x_n - x^*|$")
+ax.set_title("Convergence: three root-finders on $x^3 - 2x - 5$")
+ax.legend(); ax.grid(which="both", alpha=0.3)
+```
+
+You should see three straight lines (on log scale):
+
+- **Bisection**: shallow slope, perfectly straight — one bit of accuracy per step.
+- **Secant**: steeper slope, mostly straight.
+- **Newton**: steepest, curves downward (quadratic, not linear-in-log).
+
+## 8. Timing against SciPy
+
+```python
+times = {}
+for name, call in [
+    ("bisection (ours)", lambda: bisection(f, 1.0, 3.0)),
+    ("newton (ours)",    lambda: newton(f, df, 2.5)),
+    ("secant (ours)",    lambda: secant(f, 1.0, 3.0)),
+    ("brentq (SciPy)",   lambda: brentq(f, 1.0, 3.0, xtol=1e-14)),
+]:
+    t0 = time.perf_counter()
+    for _ in range(10_000):
+        call()
+    times[name] = (time.perf_counter() - t0) / 10_000 * 1e6   # µs per call
+
+for name, t in times.items():
+    print(f"{name:<22} {t:>6.2f} µs/call")
+```
+
+SciPy's `brentq` is typically 2–10× faster than hand-rolled Python — Fortran under the hood. The point of writing the methods by hand was never performance; it's to understand what the library is doing.
+
+## Try this
+
+- Change the starting point for Newton to `x0 = 0.1`. Does it still converge? Why not? (Hint: $f'(x) = 0$ at $x = \pm\sqrt{2/3}$.)
+- Modify the stopping criterion to use `abs(x_new - x_old) < tol` instead of `abs(f(x)) < tol`. Does this change the behaviour at nearly-flat regions?
+- Apply all three methods to $f(x) = x^3$ (triple root at 0). What happens to Newton's convergence rate? (Hint: no longer quadratic — the standard rate requires a *simple* root.)

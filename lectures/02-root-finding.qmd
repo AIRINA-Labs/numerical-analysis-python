@@ -1,0 +1,102 @@
+---
+title: "2 · Root finding"
+subtitle: "Bisection, Newton, secant — and when each is the right tool"
+---
+
+## The problem
+
+Given $f : \mathbb{R} \to \mathbb{R}$ continuous, find $x^*$ with $f(x^*) = 0$. Three classical methods, each with a different trade-off between **robustness** and **speed**.
+
+## Bisection
+
+**Idea**: if $f(a) f(b) < 0$ (opposite signs on a bracket), continuity guarantees a root in $[a, b]$. Halve the bracket each step by evaluating the midpoint.
+
+```python
+def bisection(f, a, b, tol=1e-10, max_iter=200):
+    fa, fb = f(a), f(b)
+    if fa * fb > 0:
+        raise ValueError("f must change sign on [a, b]")
+    for _ in range(max_iter):
+        c = (a + b) / 2
+        fc = f(c)
+        if abs(fc) < tol or (b - a) / 2 < tol:
+            return c
+        if fa * fc < 0:
+            b, fb = c, fc
+        else:
+            a, fa = c, fc
+    return c
+```
+
+**Rate**: linear, $|e_{n+1}| \le \tfrac{1}{2} |e_n|$. You gain one bit of accuracy per iteration, so about 53 iterations to reach double-precision from a bracket of width 1.
+
+**When to prefer**: you have a bracket and you need a guarantee. It never fails to converge.
+
+## Newton's method
+
+**Idea**: approximate $f$ near the current guess $x_n$ by its tangent line, solve the tangent for its zero:
+
+$$
+x_{n+1} = x_n - \frac{f(x_n)}{f'(x_n)}.
+$$
+
+```python
+def newton(f, df, x0, tol=1e-12, max_iter=50):
+    x = x0
+    for _ in range(max_iter):
+        fx = f(x)
+        if abs(fx) < tol:
+            return x
+        x = x - fx / df(x)
+    return x
+```
+
+**Rate**: quadratic near a simple root, $|e_{n+1}| \le C |e_n|^2$. Doubling the correct digits each step. Reaches machine precision from $10^{-2}$ in ~4 iterations.
+
+**When to prefer**: you have a good initial guess, $f'$ is cheap, and $f$ behaves nicely near the root.
+
+**Failure modes**:
+
+- $f'(x_n) = 0$ at an iterate: division by zero.
+- Flat regions: iterates shoot off to infinity.
+- Cycling: for specific functions and starting points, iterates oscillate forever.
+- Multiple roots: convergence rate drops from quadratic to linear.
+
+## Secant method
+
+**Idea**: use a finite-difference approximation of $f'$ from the last two iterates:
+
+$$
+x_{n+1} = x_n - f(x_n) \cdot \frac{x_n - x_{n-1}}{f(x_n) - f(x_{n-1})}.
+$$
+
+```python
+def secant(f, x0, x1, tol=1e-12, max_iter=60):
+    f0, f1 = f(x0), f(x1)
+    for _ in range(max_iter):
+        if abs(f1) < tol:
+            return x1
+        x2 = x1 - f1 * (x1 - x0) / (f1 - f0)
+        x0, f0 = x1, f1
+        x1, f1 = x2, f(x2)
+    return x1
+```
+
+**Rate**: superlinear, $|e_{n+1}| \approx C |e_n|^\varphi$ with $\varphi = (1+\sqrt{5})/2 \approx 1.618$ (the golden ratio).
+
+**When to prefer**: Newton is tempting but $f'$ is expensive or unavailable. Pay one extra iteration (asymptotically) to avoid computing a derivative.
+
+## Hybrid: Brent's method
+
+SciPy's `brentq` combines bisection (guaranteed) with inverse-quadratic interpolation (fast). It's the right default if you have a bracket:
+
+```python
+from scipy.optimize import brentq
+root = brentq(lambda x: x**3 - 2*x - 5, 1, 3)
+```
+
+For 95% of real root-finding problems, `brentq` is the answer. Read Brent's 1973 book if you want to know why.
+
+## Next
+
+→ [Lecture 3 · Interpolation and approximation](03-interpolation.qmd) · or try [Lab 1 · Compare the three](../labs/01-root-finding.qmd)

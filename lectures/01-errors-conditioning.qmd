@@ -1,0 +1,71 @@
+---
+title: "1 · Error, conditioning, stability"
+subtitle: "Why numerical analysis is a discipline and not a lookup table"
+---
+
+## The three error questions
+
+Every numerical result lives inside three different errors. Being careless about which is which is how you ship software that gives the "right answer most of the time":
+
+1. **Round-off error** — your hardware uses IEEE 754 doubles; adding two numbers that differ in magnitude by $10^{20}$ loses the smaller one.
+2. **Truncation error** — your method stops after finitely many steps; the error is how far you are from the true limit.
+3. **Modelling error** — you're solving an idealised problem; the real world was never precisely the equation you discretised.
+
+A great numerical algorithm trades these off explicitly. A bad one hopes they cancel.
+
+## Floating point in one page
+
+A double-precision float holds one sign bit, 11 exponent bits, 52 fraction bits — ~15 to 17 decimal digits of precision. The gap between 1 and the next representable number is called **machine epsilon**:
+
+```python
+import numpy as np
+eps = np.finfo(float).eps        # 2.220446049250313e-16
+```
+
+What this means in practice:
+
+- **You can't test `a == b` for floats.** Compare with a tolerance: `abs(a - b) < eps * max(abs(a), abs(b))`.
+- **Catastrophic cancellation.** Subtracting nearly-equal numbers destroys precision. Classic example:
+
+  ```python
+  # Compute 1 - cos(x) for small x. The naïve formula loses precision.
+  x = 1e-8
+  naive = 1 - np.cos(x)              # near zero — many digits lost
+  stable = 2 * np.sin(x/2)**2        # equivalent identity, but accurate
+  ```
+
+- **Summation order matters.** `sum([1e20, 1, -1e20])` and `sum([1e20, -1e20, 1])` give different answers. Kahan summation and `math.fsum` handle this.
+
+## Conditioning: a property of the *problem*
+
+How sensitive is the output to perturbations in the input? The **condition number** $\kappa(f, x)$ of a problem $y = f(x)$ is roughly
+
+$$
+\kappa = \frac{\|f(x + \Delta x) - f(x)\| / \|f(x)\|}{\|\Delta x\| / \|x\|}.
+$$
+
+A well-conditioned problem has $\kappa \approx 1$: small input perturbations give small output perturbations. An ill-conditioned problem has $\kappa \gg 1$: tiny input noise explodes.
+
+- $A x = b$ is ill-conditioned when $A$ is nearly singular. `np.linalg.cond(A)` reports $\kappa$.
+- Computing eigenvalues of a non-normal matrix can be ill-conditioned even when the matrix itself looks benign.
+
+If your problem is ill-conditioned, no algorithm will save you — the input noise is the issue. Reformulate the problem.
+
+## Stability: a property of the *algorithm*
+
+Given a problem, a **stable** algorithm is one where round-off errors stay small relative to what the conditioning of the problem already guarantees. An unstable algorithm introduces its own errors on top.
+
+- **Backward stability**: the algorithm's output is the exact solution of a slightly perturbed problem.
+- **Forward stability**: the algorithm's output is close to the true answer.
+
+The textbook example: computing $\sum x_i$ naïvely is unstable for mixed-magnitude inputs. Kahan summation is backward stable.
+
+## Three rules for being honest
+
+1. **Report an error estimate alongside every numerical answer.** "The root is 2.345" is incomplete; "2.345 ± 10⁻⁶" is complete.
+2. **Check conditioning before blaming the algorithm.** If `cond(A) > 1e14`, no linear solver will help.
+3. **Use the library when a library exists.** Hand-rolled LU-with-partial-pivoting is a great exercise but a bad production choice. SciPy already has the stable version.
+
+## Next
+
+→ [Lecture 2 · Root finding](02-root-finding.qmd)

@@ -1,0 +1,71 @@
+---
+title: "5 · Numerical ODEs"
+subtitle: "Euler, Runge–Kutta, stiff systems, and the right black box"
+---
+
+::: {.callout-warning}
+### Status
+Draft outline — full content to follow.
+:::
+
+## The problem
+
+Solve the initial-value problem
+
+$$
+\dot{y}(t) = f(t, y(t)), \qquad y(t_0) = y_0,
+$$
+
+over $t \in [t_0, T]$.
+
+## Explicit Euler
+
+Simplest possible: $y_{n+1} = y_n + h f(t_n, y_n)$.
+
+- **Order of accuracy**: $O(h)$.
+- **Stability**: the explicit Euler step is stable only when $|1 + h \lambda| \le 1$ for the problem's eigenvalues $\lambda$. For stiff systems with large negative $\lambda$, this forces impossibly small steps.
+
+Use it to understand what's going on, never in production.
+
+## Runge–Kutta
+
+RK4 is the workhorse: four function evaluations per step, order-4 accuracy, stable for most non-stiff problems.
+
+```python
+def rk4_step(f, t, y, h):
+    k1 = f(t, y)
+    k2 = f(t + h/2, y + h*k1/2)
+    k3 = f(t + h/2, y + h*k2/2)
+    k4 = f(t + h,   y + h*k3)
+    return y + h * (k1 + 2*k2 + 2*k3 + k4) / 6
+```
+
+**Adaptive variants** (Dormand–Prince, Cash–Karp) compute a higher-order "sister" estimate at little extra cost, use the difference to adapt step size. Default in scipy.
+
+## Stiff problems
+
+A system is **stiff** when it has widely separated eigenvalues — e.g., chemical kinetics with fast and slow reactions. Explicit methods need absurdly small steps to stay stable.
+
+**Fix**: implicit methods. Backward Euler, implicit RK, BDF (`scipy.integrate.solve_ivp(..., method="BDF")`). Each step requires a nonlinear solve (hence slower per-step), but you take vastly larger steps.
+
+## The right black box
+
+For almost everything, `scipy.integrate.solve_ivp` is correct:
+
+```python
+from scipy.integrate import solve_ivp
+
+def lorenz(t, y, sigma=10, beta=8/3, rho=28):
+    x, yv, z = y
+    return [sigma*(yv - x), x*(rho - z) - yv, x*yv - beta*z]
+
+sol = solve_ivp(lorenz, (0, 40), y0=[1, 1, 1],
+                method="RK45",  # or "LSODA" for auto-stiff detection
+                rtol=1e-8, atol=1e-10, dense_output=True)
+```
+
+Methods available: `"RK45"` (Dormand–Prince, default), `"RK23"`, `"DOP853"` (high-order), `"Radau"` (stiff, implicit), `"BDF"` (stiff), `"LSODA"` (auto-switching).
+
+## Return
+
+To [course home](../index.qmd) · or try [Lab 1 · Three root-finders compared](../labs/01-root-finding.qmd)
