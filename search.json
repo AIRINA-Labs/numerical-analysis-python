@@ -24,7 +24,7 @@
     "href": "index.html#how-to-use-this-site",
     "title": "Numerical Analysis with Python",
     "section": "How to use this site",
-    "text": "How to use this site\n\nLectures cover the methods with proofs of convergence, error estimates, and small Python snippets.\nLabs are runnable notebooks — each one implements a method from scratch, visualises its behaviour, and compares it to the SciPy baseline.\nResources collects canonical references and the SciPy ecosystem.",
+    "text": "How to use this site\n\n\n1\n\nLectures\n\n\nMathematical content with figures, proofs, and small illustrative computations.\n\n\n\n2\n\nLabs\n\n\nRunnable notebooks you can re-use on your own data.\n\n\n\n3\n\nExercises\n\n\nTwelve problems with solutions — click Random exercise for a shuffled draw.",
     "crumbs": [
       "Overview"
     ]

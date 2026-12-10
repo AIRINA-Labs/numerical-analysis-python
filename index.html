@@ -622,11 +622,35 @@ window.Quarto = {
 </section>
 <section id="how-to-use-this-site" class="level2">
 <h2 class="anchored" data-anchor-id="how-to-use-this-site">How to use this site</h2>
-<ul>
-<li><strong>Lectures</strong> cover the methods with proofs of convergence, error estimates, and small Python snippets.</li>
-<li><strong>Labs</strong> are runnable notebooks — each one implements a method from scratch, visualises its behaviour, and compares it to the SciPy baseline.</li>
-<li><strong>Resources</strong> collects canonical references and the SciPy ecosystem.</li>
-</ul>
+<div class="step-cards">
+<div class="step-card">
+<span class="step-num">1</span>
+<h3 class="anchored">
+Lectures
+</h3>
+<p>
+Mathematical content with figures, proofs, and small illustrative computations.
+</p>
+</div>
+<div class="step-card">
+<span class="step-num">2</span>
+<h3 class="anchored">
+Labs
+</h3>
+<p>
+Runnable notebooks you can re-use on your own data.
+</p>
+</div>
+<div class="step-card">
+<span class="step-num">3</span>
+<h3 class="anchored">
+Exercises
+</h3>
+<p>
+Twelve problems with solutions — click <em>Random exercise</em> for a shuffled draw.
+</p>
+</div>
+</div>
 </section>
 <section id="lectures" class="level2">
 <h2 class="anchored" data-anchor-id="lectures">Lectures</h2>
@@ -647,7 +671,7 @@ Subtitle
 </thead>
 <tbody class="list">
 
-<tr data-index="0" data-listing-file-modified-sort="1796936978328" data-listing-reading-time-sort="3" data-listing-word-count-sort="532" data-listing-title-sort="1 · Error, conditioning, stability" data-listing-filename-sort="01-errors-conditioning.qmd">
+<tr data-index="0" data-listing-file-modified-sort="1796938321189" data-listing-reading-time-sort="3" data-listing-word-count-sort="532" data-listing-title-sort="1 · Error, conditioning, stability" data-listing-filename-sort="01-errors-conditioning.qmd">
 <td>
 <a href="./lectures/01-errors-conditioning.html" class="title listing-title">1 · Error, conditioning, stability</a>
 </td>
@@ -657,7 +681,7 @@ Subtitle
 
 </tr>
 
-<tr data-index="1" data-listing-file-modified-sort="1796936978329" data-listing-reading-time-sort="4" data-listing-word-count-sort="642" data-listing-title-sort="2 · Root finding" data-listing-filename-sort="02-root-finding.qmd">
+<tr data-index="1" data-listing-file-modified-sort="1796938321190" data-listing-reading-time-sort="4" data-listing-word-count-sort="642" data-listing-title-sort="2 · Root finding" data-listing-filename-sort="02-root-finding.qmd">
 <td>
 <a href="./lectures/02-root-finding.html" class="title listing-title">2 · Root finding</a>
 </td>
@@ -667,7 +691,7 @@ Subtitle
 
 </tr>
 
-<tr data-index="2" data-listing-file-modified-sort="1796936978329" data-listing-reading-time-sort="2" data-listing-word-count-sort="251" data-listing-title-sort="3 · Interpolation and approximation" data-listing-filename-sort="03-interpolation.qmd">
+<tr data-index="2" data-listing-file-modified-sort="1796938321190" data-listing-reading-time-sort="2" data-listing-word-count-sort="251" data-listing-title-sort="3 · Interpolation and approximation" data-listing-filename-sort="03-interpolation.qmd">
 <td>
 <a href="./lectures/03-interpolation.html" class="title listing-title">3 · Interpolation and approximation</a>
 </td>
@@ -677,7 +701,7 @@ Subtitle
 
 </tr>
 
-<tr data-index="3" data-listing-file-modified-sort="1796936978329" data-listing-reading-time-sort="2" data-listing-word-count-sort="231" data-listing-title-sort="4 · Numerical integration" data-listing-filename-sort="04-integration.qmd">
+<tr data-index="3" data-listing-file-modified-sort="1796938321190" data-listing-reading-time-sort="2" data-listing-word-count-sort="231" data-listing-title-sort="4 · Numerical integration" data-listing-filename-sort="04-integration.qmd">
 <td>
 <a href="./lectures/04-integration.html" class="title listing-title">4 · Numerical integration</a>
 </td>
@@ -687,7 +711,7 @@ Subtitle
 
 </tr>
 
-<tr data-index="4" data-listing-file-modified-sort="1796936978329" data-listing-reading-time-sort="2" data-listing-word-count-sort="347" data-listing-title-sort="5 · Numerical ODEs" data-listing-filename-sort="05-odes.qmd">
+<tr data-index="4" data-listing-file-modified-sort="1796938321190" data-listing-reading-time-sort="2" data-listing-word-count-sort="347" data-listing-title-sort="5 · Numerical ODEs" data-listing-filename-sort="05-odes.qmd">
 <td>
 <a href="./lectures/05-odes.html" class="title listing-title">5 · Numerical ODEs</a>
 </td>
@@ -721,7 +745,7 @@ Subtitle
 </thead>
 <tbody class="list">
 
-<tr data-index="0" data-listing-file-modified-sort="1796936978328" data-listing-reading-time-sort="5" data-listing-word-count-sort="827" data-listing-title-sort="Lab 1 · Three root-finders compared" data-listing-filename-sort="01-root-finding.qmd">
+<tr data-index="0" data-listing-file-modified-sort="1796938321189" data-listing-reading-time-sort="5" data-listing-word-count-sort="827" data-listing-title-sort="Lab 1 · Three root-finders compared" data-listing-filename-sort="01-root-finding.qmd">
 <td>
 <a href="./labs/01-root-finding.html" class="title listing-title">Lab 1 · Three root-finders compared</a>
 </td>
@@ -1380,39 +1404,40 @@ Subtitle
 <span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a><span class="fu">## How to use this site</span></span>
 <span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Lectures** cover the methods with proofs of convergence, error estimates, and small Python snippets.</span>
-<span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Labs** are runnable notebooks — each one implements a method from scratch, visualises its behaviour, and compares it to the SciPy baseline.</span>
-<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Resources** collects canonical references and the SciPy ecosystem.</span>
-<span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-41"><a href="#cb1-41" aria-hidden="true" tabindex="-1"></a><span class="fu">## Lectures</span></span>
-<span id="cb1-42"><a href="#cb1-42" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-43"><a href="#cb1-43" aria-hidden="true" tabindex="-1"></a>::: {#lectures-list}</span>
-<span id="cb1-44"><a href="#cb1-44" aria-hidden="true" tabindex="-1"></a>:::</span>
-<span id="cb1-45"><a href="#cb1-45" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-46"><a href="#cb1-46" aria-hidden="true" tabindex="-1"></a><span class="fu">## Labs</span></span>
-<span id="cb1-47"><a href="#cb1-47" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-48"><a href="#cb1-48" aria-hidden="true" tabindex="-1"></a>::: {#labs-list}</span>
-<span id="cb1-49"><a href="#cb1-49" aria-hidden="true" tabindex="-1"></a>:::</span>
-<span id="cb1-50"><a href="#cb1-50" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-51"><a href="#cb1-51" aria-hidden="true" tabindex="-1"></a><span class="fu">## Where this fits</span></span>
-<span id="cb1-52"><a href="#cb1-52" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-53"><a href="#cb1-53" aria-hidden="true" tabindex="-1"></a>One course from the <span class="co">[</span><span class="ot">AIRINA Labs catalogue</span><span class="co">](https://airina-labs.github.io/courses/)</span>. Natural companions:</span>
-<span id="cb1-54"><a href="#cb1-54" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-55"><a href="#cb1-55" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="co">[</span><span class="ot">**Linear Algebra with Julia**</span><span class="co">](https://airina-labs.github.io/linear-algebra-julia/)</span> — the linear-systems and decomposition machinery under many numerical methods</span>
-<span id="cb1-56"><a href="#cb1-56" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="co">[</span><span class="ot">**Machine Learning**</span><span class="co">](https://airina-labs.github.io/machine-learning/)</span> — where you reach for numerical optimisation, root finding, and quadrature inside model training</span>
-<span id="cb1-57"><a href="#cb1-57" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="co">[</span><span class="ot">**TDA**</span><span class="co">](https://airina-labs.github.io/tda/)</span> — persistence computation is numerically subtle; stability depends on conditioning</span>
-<span id="cb1-58"><a href="#cb1-58" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-59"><a href="#cb1-59" aria-hidden="true" tabindex="-1"></a><span class="fu">## Take this course home</span></span>
-<span id="cb1-60"><a href="#cb1-60" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-61"><a href="#cb1-61" aria-hidden="true" tabindex="-1"></a>::: {.download-panel}</span>
-<span id="cb1-62"><a href="#cb1-62" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-63"><a href="#cb1-63" aria-hidden="true" tabindex="-1"></a>**Repository.** <span class="ot">&lt;https://github.com/AIRINA-Labs/numerical-analysis-python&gt;</span> — source for every lecture, lab, and figure. Licensed CC BY 4.0; remix freely with attribution.</span>
-<span id="cb1-64"><a href="#cb1-64" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-65"><a href="#cb1-65" aria-hidden="true" tabindex="-1"></a>**Full archive (.zip).** <span class="co">[</span><span class="ot">`numerical-analysis-python-main.zip`</span><span class="co">](https://github.com/AIRINA-Labs/numerical-analysis-python/archive/refs/heads/main.zip)</span> — the complete course tree as a snapshot; read offline or fork locally.</span>
-<span id="cb1-66"><a href="#cb1-66" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-67"><a href="#cb1-67" aria-hidden="true" tabindex="-1"></a>**Fix a bug / suggest a change.** Open an <span class="co">[</span><span class="ot">issue</span><span class="co">](https://github.com/AIRINA-Labs/numerical-analysis-python/issues/new)</span>, or click *Edit this page* in the top-right of any lecture to send a pull request.</span>
-<span id="cb1-68"><a href="#cb1-68" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-69"><a href="#cb1-69" aria-hidden="true" tabindex="-1"></a>:::</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
+<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a>::: {.step-cards}</span>
+<span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">div</span><span class="ot"> class</span><span class="op">=</span><span class="st">"step-card"</span><span class="dt">&gt;&lt;</span><span class="kw">span</span><span class="ot"> class</span><span class="op">=</span><span class="st">"step-num"</span><span class="dt">&gt;</span>1<span class="dt">&lt;/</span><span class="kw">span</span><span class="dt">&gt;&lt;</span><span class="kw">h3</span><span class="dt">&gt;</span>Lectures<span class="dt">&lt;/</span><span class="kw">h3</span><span class="dt">&gt;&lt;</span><span class="kw">p</span><span class="dt">&gt;</span>Mathematical content with figures, proofs, and small illustrative computations.<span class="dt">&lt;/</span><span class="kw">p</span><span class="dt">&gt;&lt;/</span><span class="kw">div</span><span class="dt">&gt;</span></span>
+<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">div</span><span class="ot"> class</span><span class="op">=</span><span class="st">"step-card"</span><span class="dt">&gt;&lt;</span><span class="kw">span</span><span class="ot"> class</span><span class="op">=</span><span class="st">"step-num"</span><span class="dt">&gt;</span>2<span class="dt">&lt;/</span><span class="kw">span</span><span class="dt">&gt;&lt;</span><span class="kw">h3</span><span class="dt">&gt;</span>Labs<span class="dt">&lt;/</span><span class="kw">h3</span><span class="dt">&gt;&lt;</span><span class="kw">p</span><span class="dt">&gt;</span>Runnable notebooks you can re-use on your own data.<span class="dt">&lt;/</span><span class="kw">p</span><span class="dt">&gt;&lt;/</span><span class="kw">div</span><span class="dt">&gt;</span></span>
+<span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">div</span><span class="ot"> class</span><span class="op">=</span><span class="st">"step-card"</span><span class="dt">&gt;&lt;</span><span class="kw">span</span><span class="ot"> class</span><span class="op">=</span><span class="st">"step-num"</span><span class="dt">&gt;</span>3<span class="dt">&lt;/</span><span class="kw">span</span><span class="dt">&gt;&lt;</span><span class="kw">h3</span><span class="dt">&gt;</span>Exercises<span class="dt">&lt;/</span><span class="kw">h3</span><span class="dt">&gt;&lt;</span><span class="kw">p</span><span class="dt">&gt;</span>Twelve problems with solutions — click <span class="dt">&lt;</span><span class="kw">em</span><span class="dt">&gt;</span>Random exercise<span class="dt">&lt;/</span><span class="kw">em</span><span class="dt">&gt;</span> for a shuffled draw.<span class="dt">&lt;/</span><span class="kw">p</span><span class="dt">&gt;&lt;/</span><span class="kw">div</span><span class="dt">&gt;</span></span>
+<span id="cb1-41"><a href="#cb1-41" aria-hidden="true" tabindex="-1"></a>:::</span>
+<span id="cb1-42"><a href="#cb1-42" aria-hidden="true" tabindex="-1"></a><span class="fu">## Lectures</span></span>
+<span id="cb1-43"><a href="#cb1-43" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-44"><a href="#cb1-44" aria-hidden="true" tabindex="-1"></a>::: {#lectures-list}</span>
+<span id="cb1-45"><a href="#cb1-45" aria-hidden="true" tabindex="-1"></a>:::</span>
+<span id="cb1-46"><a href="#cb1-46" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-47"><a href="#cb1-47" aria-hidden="true" tabindex="-1"></a><span class="fu">## Labs</span></span>
+<span id="cb1-48"><a href="#cb1-48" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-49"><a href="#cb1-49" aria-hidden="true" tabindex="-1"></a>::: {#labs-list}</span>
+<span id="cb1-50"><a href="#cb1-50" aria-hidden="true" tabindex="-1"></a>:::</span>
+<span id="cb1-51"><a href="#cb1-51" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-52"><a href="#cb1-52" aria-hidden="true" tabindex="-1"></a><span class="fu">## Where this fits</span></span>
+<span id="cb1-53"><a href="#cb1-53" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-54"><a href="#cb1-54" aria-hidden="true" tabindex="-1"></a>One course from the <span class="co">[</span><span class="ot">AIRINA Labs catalogue</span><span class="co">](https://airina-labs.github.io/courses/)</span>. Natural companions:</span>
+<span id="cb1-55"><a href="#cb1-55" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-56"><a href="#cb1-56" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="co">[</span><span class="ot">**Linear Algebra with Julia**</span><span class="co">](https://airina-labs.github.io/linear-algebra-julia/)</span> — the linear-systems and decomposition machinery under many numerical methods</span>
+<span id="cb1-57"><a href="#cb1-57" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="co">[</span><span class="ot">**Machine Learning**</span><span class="co">](https://airina-labs.github.io/machine-learning/)</span> — where you reach for numerical optimisation, root finding, and quadrature inside model training</span>
+<span id="cb1-58"><a href="#cb1-58" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="co">[</span><span class="ot">**TDA**</span><span class="co">](https://airina-labs.github.io/tda/)</span> — persistence computation is numerically subtle; stability depends on conditioning</span>
+<span id="cb1-59"><a href="#cb1-59" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-60"><a href="#cb1-60" aria-hidden="true" tabindex="-1"></a><span class="fu">## Take this course home</span></span>
+<span id="cb1-61"><a href="#cb1-61" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-62"><a href="#cb1-62" aria-hidden="true" tabindex="-1"></a>::: {.download-panel}</span>
+<span id="cb1-63"><a href="#cb1-63" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-64"><a href="#cb1-64" aria-hidden="true" tabindex="-1"></a>**Repository.** <span class="ot">&lt;https://github.com/AIRINA-Labs/numerical-analysis-python&gt;</span> — source for every lecture, lab, and figure. Licensed CC BY 4.0; remix freely with attribution.</span>
+<span id="cb1-65"><a href="#cb1-65" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-66"><a href="#cb1-66" aria-hidden="true" tabindex="-1"></a>**Full archive (.zip).** <span class="co">[</span><span class="ot">`numerical-analysis-python-main.zip`</span><span class="co">](https://github.com/AIRINA-Labs/numerical-analysis-python/archive/refs/heads/main.zip)</span> — the complete course tree as a snapshot; read offline or fork locally.</span>
+<span id="cb1-67"><a href="#cb1-67" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-68"><a href="#cb1-68" aria-hidden="true" tabindex="-1"></a>**Fix a bug / suggest a change.** Open an <span class="co">[</span><span class="ot">issue</span><span class="co">](https://github.com/AIRINA-Labs/numerical-analysis-python/issues/new)</span>, or click *Edit this page* in the top-right of any lecture to send a pull request.</span>
+<span id="cb1-69"><a href="#cb1-69" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-70"><a href="#cb1-70" aria-hidden="true" tabindex="-1"></a>:::</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->
 <footer class="footer">
