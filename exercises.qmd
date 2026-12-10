@@ -1,0 +1,409 @@
+---
+title: "Exercises"
+subtitle: "A 12-item bank across the 5 lectures and the root-finding lab. Click *Random exercise* to draw one."
+author: "AIRINA Labs"
+date: last-modified
+---
+
+The exercises are graded **easy** / **medium** / **hard** and tagged by lecture. Solutions sit behind an expandable *Show solution* fold — try to write yours down first. Items marked **open** have no single correct answer; a satisfactory response is graded on the quality of the argument, not a numeric match.
+
+::: {.exercise-controls}
+<button id="exercise-shuffle" class="btn btn-primary">🎲 Random exercise</button>
+<button id="exercise-show-all" class="btn btn-outline-secondary">Show all</button>
+<span id="exercise-count"></span>
+:::
+
+## The bank
+
+::: {.exercise-card}
+
+**Exercise 01** · *Lecture 1 — Errors and conditioning · easy · floating-point*
+
+What is machine epsilon $\varepsilon$? State its value for IEEE 754 double precision, and name one quantity whose absolute value you should never compare to a number smaller than $\varepsilon$.
+
+<details>
+<summary>Show solution</summary>
+
+**Machine epsilon.** $\varepsilon$ is the smallest number such that $1 + \varepsilon \ne 1$ in floating-point arithmetic. It's the *relative* precision of floating-point representation.
+
+**IEEE 754 double.** $\varepsilon = 2^{-52} \approx 2.22 \times 10^{-16}$.
+
+**Never-compare-smaller.** The *numerical difference* between two computed numbers that should ideally be equal. If `a == b` mathematically but computed via different paths, their floating-point representations can differ by roughly $\varepsilon \cdot \max(|a|, |b|)$ due to rounding in individual operations. Testing `abs(a - b) < 1e-20` would wrongly flag them as unequal.
+
+**Correct pattern:**
+```python
+abs(a - b) < tol * max(abs(a), abs(b), 1.0)  # relative tolerance
+# or
+math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-12)
+```
+
+**Classic bug.** Checking convergence of an iterative method via `abs(x_new - x_old) < 1e-18`. For values around $|x| \sim 1$, the smallest meaningful difference is $\sim \varepsilon \approx 2 \times 10^{-16}$; demanding $10^{-18}$ means the iteration never converges — not because it isn't converging, but because the check is impossible to satisfy in floating point.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 02** · *Lecture 1 — Errors and conditioning · medium · concepts*
+
+Distinguish *conditioning* of a problem from *stability* of an algorithm. Give an example of an ill-conditioned problem.
+
+<details>
+<summary>Show solution</summary>
+
+- **Conditioning** is a property of the *mathematical problem*: how sensitive the exact answer is to small perturbations of the input. A well-conditioned problem has small output changes for small input changes; ill-conditioned does the opposite. Quantified by the condition number $\kappa$: $|\Delta y / y| \lesssim \kappa \cdot |\Delta x / x|$.
+- **Stability** is a property of the *algorithm* that solves a problem: how much the algorithm amplifies rounding errors beyond what the problem inherently requires. A stable algorithm produces an answer close to what the exact algorithm would produce on *slightly perturbed input*.
+
+**Example of ill-conditioned problem.** Computing the eigenvalues of the Hilbert matrix $H_{ij} = 1/(i + j - 1)$. The matrix $H_{10}$ has $\kappa \sim 10^{13}$; any eigenvalue computation on it is doomed to lose $\sim 13$ digits of input precision no matter how stable the algorithm. This is a property of the problem, not of QR or SVD.
+
+**Separating them.** For linear systems $Ax = b$: condition number is $\kappa(A) = \|A\| \|A^{-1}\|$ (problem-level). Gaussian elimination without pivoting is *unstable* on moderate $A$. Partial-pivoted LU is *stable* — the computed solution matches the exact solution of $(A + \Delta A)x = b$ for small $\|\Delta A\|$. But even with a stable algorithm, the answer is only accurate to $\sim \kappa(A) \cdot \varepsilon$ because the problem itself is ill-conditioned.
+
+**Rule.** Stable algorithm on ill-conditioned problem = still inaccurate. You cannot engineer around conditioning; you need to reformulate the problem (preconditioning, regularisation, change of variables).
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 03** · *Lecture 2 — Root finding · easy · bisection*
+
+The bisection method converges linearly with rate $1/2$. State this precisely and explain its main robustness advantage.
+
+<details>
+<summary>Show solution</summary>
+
+**Precise statement.** If $f$ is continuous on $[a, b]$ with $f(a) \cdot f(b) < 0$, bisection generates a sequence of intervals $[a_n, b_n]$ containing a root. The interval width satisfies
+$$
+b_n - a_n = \frac{b_0 - a_0}{2^n}.
+$$
+So the error $|x_n - x^*| \le (b_0 - a_0) / 2^n$ — **linear convergence** with ratio $1/2$. Each iteration gains $\log_{10} 2 \approx 0.30$ decimal digits; 10 iterations gives $\sim 3$ digits, 50 iterations gives $\sim 15$ digits.
+
+**Robustness advantage.** Bisection converges *for any continuous $f$* with a sign change. It does not need:
+- Smoothness of $f$ beyond continuity.
+- Knowledge of $f'$ (contrast with Newton).
+- A good starting guess (contrast with Newton).
+- Any numerical regularity (contrast with Newton near multiple roots).
+
+**Trade-off.** Linear convergence is slow. Newton achieves *quadratic* convergence: $|x_{n+1} - x^*| \le C |x_n - x^*|^2$ — error squares every iteration, so ~5 iterations typically give machine precision from a good starting point. But Newton fails catastrophically without a good start or with non-smooth $f$.
+
+**Hybrid.** Brent's method combines bisection's robustness with the speed of inverse-quadratic interpolation. `scipy.optimize.brentq` is the standard "give me a root in $[a, b]$" tool — always-converges with better-than-linear speed in practice.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 04** · *Lecture 2 — Root finding · medium · newton*
+
+State the Newton–Raphson iteration and the conditions under which it has *quadratic* local convergence.
+
+<details>
+<summary>Show solution</summary>
+
+**Iteration.** For $f : \mathbb{R} \to \mathbb{R}$ with root $x^*$:
+$$
+x_{n+1} = x_n - \frac{f(x_n)}{f'(x_n)}.
+$$
+
+**Quadratic convergence theorem.** If $f \in C^2$ near $x^*$, $f'(x^*) \ne 0$, and $x_0$ is close enough to $x^*$, then
+$$
+|x_{n+1} - x^*| \;\le\; \frac{|f''(x^*)|}{2 |f'(x^*)|} \cdot |x_n - x^*|^2.
+$$
+Error squares each iteration — $10^{-2}, 10^{-4}, 10^{-8}, 10^{-16}$ in four steps.
+
+**Required conditions:**
+1. **$f \in C^2$** near the root (smoothness).
+2. **$f'(x^*) \ne 0$** — the root is simple, not multiple. Multiple roots make $f'$ vanish, and the iteration degrades to linear convergence (and may not converge at all without modification).
+3. **Starting point $x_0$ in the basin of attraction** — typically "close enough to $x^*$." For general $f$, the basin can be complicated (think the Julia set for complex Newton).
+
+**Failure modes.**
+- $f'(x_n) \approx 0$ for some $n$: division blows up, iteration jumps far from the root.
+- Oscillation: $x_n$ and $x_{n+1}$ repeatedly straddle the root.
+- Divergence: for non-convex $f$, Newton may walk away from the root entirely.
+
+**Safeguard.** Modified Newton: line search ensuring $|f(x_{n+1})| < |f(x_n)|$; back-track if not. Or trust-region: constrain the step size. Standard `scipy.optimize.newton` adds these; a raw textbook Newton rarely works outside the hyperconvex regime.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 05** · *Lecture 3 — Interpolation · medium · failure*
+
+What is the Runge phenomenon? Give the classical example and state the practical fix.
+
+<details>
+<summary>Show solution</summary>
+
+**Runge phenomenon.** Polynomial interpolation on *equispaced* nodes can diverge as the number of nodes grows — the interpolant oscillates wildly near the endpoints of the interval, even for smooth target functions.
+
+**Classical example.** Runge's function $f(x) = 1/(1 + 25x^2)$ on $[-1, 1]$. Interpolate at $n+1$ equispaced nodes. The maximum interpolation error $\|p_n - f\|_\infty \to \infty$ as $n \to \infty$, driven by huge oscillations near $x = \pm 1$. Visible already at $n = 10$.
+
+**Why it happens.** The Lebesgue constant $\Lambda_n$ (ratio of worst-case interpolation error to best polynomial approximation error) grows exponentially for equispaced nodes:
+$$
+\Lambda_n \sim \frac{2^{n+1}}{e n \log n}.
+$$
+A polynomial interpolant can be arbitrarily worse than the best polynomial approximation of the same degree.
+
+**Practical fix: Chebyshev nodes.** Interpolate at the nodes
+$$
+x_k = \cos\!\left(\frac{(2k - 1) \pi}{2n}\right), \quad k = 1, \ldots, n,
+$$
+clustered near the endpoints. Lebesgue constant grows only logarithmically: $\Lambda_n \sim \log n$. For Runge's function on Chebyshev nodes, the error decays exponentially in $n$ — the opposite behavior.
+
+**Alternative fix.** Give up global polynomial interpolation and use *piecewise* methods: cubic splines (Exercise 6). For non-smooth functions, polynomials of any flavour struggle; splines are more robust.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 06** · *Lecture 3 — Interpolation · medium · splines*
+
+Why are *cubic* splines the standard choice for piecewise polynomial interpolation?
+
+<details>
+<summary>Show solution</summary>
+
+**Why cubic (degree 3) specifically.** Three properties conspire to make it the sweet spot:
+
+1. **Minimum degree for $C^2$ continuity.** At each interior knot, matching function value, first derivative, and second derivative imposes 3 constraints. A cubic polynomial has 4 coefficients, leaving 1 degree of freedom — just enough to stitch the pieces together smoothly without over-constraining.
+2. **Minimum degree for the natural "elastic beam" interpretation.** A cubic spline $s$ minimises $\int s''(x)^2 \, dx$ among all $C^2$ interpolants of the given data. This is the curvature energy; cubics give the minimum-curvature interpolant. Lower-degree splines (linear, quadratic) aren't smooth enough; higher-degree are smoother than needed but harder to compute and introduce oscillation.
+3. **Numerical stability.** The linear system for cubic spline coefficients is tridiagonal (banded), solvable in $O(n)$ by Thomas algorithm. Higher-degree splines yield denser systems; linear splines don't even have the smoothness most applications need.
+
+**Variants.**
+- *Natural cubic spline:* $s''(x_0) = s''(x_n) = 0$ at endpoints. The "true" minimum-curvature interpolant.
+- *Clamped cubic spline:* $s'(x_0), s'(x_n)$ specified by user.
+- *Not-a-knot cubic spline:* enforce continuity of $s'''$ at the first and last interior knots. Default in `scipy.interpolate.CubicSpline`.
+
+**When cubic splines fail.** Noisy data — the spline interpolates the noise. Use B-splines with *smoothing* (e.g., `scipy.interpolate.UnivariateSpline` with `s > 0`) or local regression (LOWESS) instead. Also fail at discontinuities — they'll smooth over sharp transitions. Use piecewise-linear or piecewise-constant for those.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 07** · *Lecture 4 — Integration · easy · error-bound*
+
+State the error bound for the composite trapezoidal rule approximation to $\int_a^b f(x) dx$ with $n$ equal-width subintervals.
+
+<details>
+<summary>Show solution</summary>
+
+**Composite trapezoidal rule.** Partition $[a, b]$ into $n$ equal subintervals of width $h = (b - a)/n$, with nodes $x_i = a + ih$. Then
+$$
+T_n = h \left[ \frac{f(x_0) + f(x_n)}{2} + \sum_{i=1}^{n-1} f(x_i) \right].
+$$
+
+**Error bound.** For $f \in C^2[a, b]$,
+$$
+|E_n| = \left| \int_a^b f - T_n \right| \le \frac{(b-a) h^2}{12} \max_{x \in [a, b]} |f''(x)|.
+$$
+So error scales as $O(h^2) = O(n^{-2})$.
+
+**Interpretation.**
+- Doubling $n$ cuts the error by a factor of 4.
+- For a given $f$, the error is proportional to $\max|f''|$. Functions with large curvature are harder to integrate; linear functions are exact.
+- 100 subintervals typically give ~4 significant digits for smooth $f$ on bounded $[a, b]$.
+
+**Comparison.** Simpson's rule gives $O(h^4)$ error; Gauss quadrature of order $n$ gives exact result for polynomials of degree $2n - 1$ and exponential convergence for analytic $f$. Trapezoidal is the simplest useful rule; use it when (a) you need a quick estimate, (b) $f$ is only known at equispaced points (e.g., sensor data), (c) $f$ is periodic — then trapezoidal is actually *exponentially accurate* due to Euler–Maclaurin.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 08** · *Lecture 4 — Integration · medium · simpson*
+
+Simpson's rule approximates $\int_a^b f(x) dx$ by fitting a quadratic through three equispaced points. Derive the formula from scratch for a single Simpson interval $[a, b]$.
+
+<details>
+<summary>Show solution</summary>
+
+**Setup.** Let $h = (b - a)/2$, $m = (a + b)/2$. Fit the unique quadratic $p$ through $(a, f(a)), (m, f(m)), (b, f(b))$ and integrate $p$ exactly.
+
+**Quadratic:** $p(x) = \alpha + \beta (x - m) + \gamma (x - m)^2$ with constraints:
+$$
+p(a) = f(a): \quad \alpha - \beta h + \gamma h^2 = f(a)
+$$
+$$
+p(m) = f(m): \quad \alpha = f(m)
+$$
+$$
+p(b) = f(b): \quad \alpha + \beta h + \gamma h^2 = f(b).
+$$
+
+From the second: $\alpha = f(m)$. Adding the other two: $2\alpha + 2\gamma h^2 = f(a) + f(b)$, so $\gamma h^2 = (f(a) + f(b))/2 - f(m)$. Subtracting: $2\beta h = f(b) - f(a)$, so $\beta = (f(b) - f(a))/(2h)$.
+
+**Integrate.** Changing variable $u = x - m$:
+$$
+\int_a^b p(x)\, dx = \int_{-h}^{h} [\alpha + \beta u + \gamma u^2]\, du = 2\alpha h + 0 + \frac{2\gamma h^3}{3}.
+$$
+
+Substitute:
+$$
+\int_a^b p(x) dx = 2 f(m) h + \frac{2 h^3}{3} \cdot \frac{(f(a) + f(b))/2 - f(m)}{h^2} = 2 f(m) h + \frac{2h}{3}\left(\frac{f(a) + f(b)}{2} - f(m)\right).
+$$
+
+Simplify, using $b - a = 2h$:
+$$
+\boxed{S = \frac{b - a}{6} [f(a) + 4 f(m) + f(b)].}
+$$
+
+**Error.** $|E| \le \frac{(b - a)^5}{2880} \max|f^{(4)}|$. For $f$ a polynomial of degree $\le 3$, $f^{(4)} = 0$ and Simpson's rule is *exact* — a one-degree bonus over what fitting a quadratic would suggest.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 09** · *Lecture 4 — Integration · hard · gauss*
+
+Gaussian quadrature with $n$ nodes integrates polynomials of degree $\le 2n - 1$ exactly. Why "$2n - 1$" and not "$n - 1$" (as a Newton-Cotes rule with equispaced nodes would give)?
+
+<details>
+<summary>Show solution</summary>
+
+**Newton-Cotes answer.** With $n$ *fixed* equispaced nodes, the best you can do is fit a polynomial of degree $n - 1$ through them and integrate it. The resulting rule is exact on polynomials of degree $\le n - 1$.
+
+**Gaussian answer.** Gauss noticed: *we have freedom to choose both the nodes $x_i$ and the weights $w_i$.* That's $2n$ unknowns in total. Fitting a polynomial through $n$ specified function values uses only the $n$ weight-sum constraints; the node positions are an additional $n$ degrees of freedom.
+
+**Count.** $2n$ parameters $\Rightarrow$ can satisfy $2n$ constraints $\Rightarrow$ exact on a function space of dimension $2n$ $\Rightarrow$ exact on polynomials up to degree $2n - 1$.
+
+**Which nodes?** The Gauss-Legendre nodes on $[-1, 1]$ are the roots of the degree-$n$ Legendre polynomial $P_n$. The weights are $w_i = 2 / ((1 - x_i^2) [P_n'(x_i)]^2)$. Tabulated; most libraries ship them.
+
+**Why this is optimal.** Among all $n$-node quadrature rules on $[-1, 1]$, Gauss-Legendre achieves the maximum polynomial degree of exactness. You cannot do better than $2n - 1$ with $n$ function evaluations — this is proved by constructing the Legendre polynomial that's zero at all $n$ Gauss nodes and showing any higher-degree exactness would be a contradiction.
+
+**Practical punchline.** Gauss quadrature with $n = 10$ nodes gives ~20 digits of accuracy on smooth integrands — often enough that further refinement is a waste. `scipy.integrate.quad` uses adaptive Gauss-Kronrod rules which combine Gaussian exactness with on-the-fly error estimation.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 10** · *Lecture 5 — ODEs · medium · stability*
+
+For the test equation $y' = \lambda y$ with $\lambda < 0$, the explicit Euler method is stable only when $h |\lambda| \le 2$. Derive this and explain its practical implication.
+
+<details>
+<summary>Show solution</summary>
+
+**Explicit Euler on $y' = \lambda y$:**
+$$
+y_{n+1} = y_n + h \lambda y_n = (1 + h\lambda) y_n = (1 + h\lambda)^{n+1} y_0.
+$$
+
+**Exact solution** decays: $y(t) = y_0 e^{\lambda t} \to 0$ as $t \to \infty$ (since $\lambda < 0$).
+
+**Numerical decay requires** $|1 + h\lambda| \le 1$. For real $\lambda < 0$, this gives $-2 \le h\lambda \le 0$, i.e.,
+$$
+\boxed{h \le \frac{2}{|\lambda|}.}
+$$
+
+If $h > 2/|\lambda|$, the numerical solution *oscillates with growing amplitude* even though the true solution decays — the method is **unstable** despite being consistent.
+
+**Practical implication: stiffness.** When the system has fast decay modes (large $|\lambda|$), explicit Euler forces impossibly small steps. For stiff biochemistry / plasma physics / chemistry problems where $|\lambda| \sim 10^8$, you'd need $h \sim 10^{-8}$ — unusable.
+
+**Fix: implicit methods.** Implicit Euler:
+$$
+y_{n+1} = y_n + h\lambda y_{n+1} \implies y_{n+1} = y_n / (1 - h\lambda).
+$$
+For $\lambda < 0$, $|1 - h\lambda| > 1$ for all $h > 0$, so $|y_{n+1}/y_n| < 1$ for *any* $h$ — unconditionally stable. Cost: each step requires solving an equation for $y_{n+1}$ (trivial for linear ODEs; Newton iteration for nonlinear).
+
+**Rule.** Explicit methods for non-stiff problems with $h$ determined by accuracy. Implicit methods for stiff problems with $h$ chosen for accuracy, free from stability constraints. Modern libraries (`scipy.integrate.solve_ivp` with BDF; Sundials) auto-switch between the two when a problem exhibits both regimes.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 11** · *Lecture 5 — ODEs · medium · rk4*
+
+Classical 4th-order Runge-Kutta (RK4) is the workhorse for non-stiff ODE integration. Write its update formula and explain why "4th order" means local error $O(h^5)$ but global error $O(h^4)$.
+
+<details>
+<summary>Show solution</summary>
+
+**RK4 update.** For $y' = f(t, y)$:
+$$
+\begin{aligned}
+k_1 &= f(t_n, y_n) \\
+k_2 &= f(t_n + h/2, y_n + h k_1 / 2) \\
+k_3 &= f(t_n + h/2, y_n + h k_2 / 2) \\
+k_4 &= f(t_n + h, y_n + h k_3) \\
+y_{n+1} &= y_n + \tfrac{h}{6}(k_1 + 2 k_2 + 2 k_3 + k_4).
+\end{aligned}
+$$
+
+Four function evaluations per step, carefully weighted to match the Taylor expansion of $y(t_n + h)$ through order 4.
+
+**Local error = $O(h^5)$.** By construction, $y_{n+1}$ agrees with the exact $y(t_n + h)$ through terms of order $h^4$. The leading error term is $O(h^5)$.
+
+**Global error = $O(h^4)$.** Over an interval $[t_0, T]$ of fixed length $T - t_0$, you take $N = (T - t_0)/h$ steps. Local errors accumulate (approximately additively, assuming bounded error amplification):
+$$
+\text{global error} \;\approx\; N \cdot O(h^5) \;=\; \frac{T - t_0}{h} \cdot O(h^5) \;=\; O(h^4).
+$$
+One $h$ is paid in trading local-for-global.
+
+**Why RK4 is standard.** It hits the sweet spot: 4th-order accuracy with only 4 function evaluations; unlike higher-order Runge-Kutta rules, no Butcher tableau pathologies; no automatic step-size control needed for non-stiff problems with moderate tolerance. Modern `scipy.integrate.solve_ivp(method='RK45')` is a step-size-adaptive variant (Dormand-Prince) — RK4 under the hood plus a 5th-order embedded estimator for error control.
+
+**When RK4 is wrong.** Stiff problems (use BDF or Radau), highly oscillatory problems (symplectic integrators), problems with discontinuities or event detection (specialised adaptive methods).
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 12** · *Lab 1 — Root finding · medium · safeguards*
+
+In the root-finding lab, a naive Newton implementation fails on $f(x) = x^3 - 2x + 2$ starting from $x_0 = 0$. Why, and name three safeguards you'd add to a production solver.
+
+<details>
+<summary>Show solution</summary>
+
+**Why it fails.** $f'(x) = 3x^2 - 2$, so $f'(0) = -2$. Newton step from $x_0 = 0$: $x_1 = 0 - f(0)/f'(0) = 0 - 2/(-2) = 1$. At $x_1 = 1$: $f(1) = 1$, $f'(1) = 1$, so $x_2 = 1 - 1/1 = 0$. The iteration *cycles* between 0 and 1; no root approached.
+
+The actual root of $x^3 - 2x + 2 = 0$ is near $x \approx -1.77$. Newton from $x_0 = 0$ can never find it — the starting point is in the wrong basin.
+
+**Three safeguards:**
+1. **Line search / step damping.** If the full Newton step increases $|f|$, back-track: try step $(1/2), (1/4), \ldots$ until $|f(x_{new})| < |f(x_{old})|$. Breaks cycles because at least one scaled step must reduce $|f|$ or the iteration terminates.
+2. **Bisection bracket fallback.** Maintain a bracketing interval $[a, b]$ with $f(a) f(b) < 0$. Prefer Newton for speed, but fall back to bisection midpoint whenever the Newton step would leave the bracket or increase $|f|$. This is the Brent-style hybrid — always converges.
+3. **Maximum iteration count + divergence detection.** Stop if $|x_n - x_{n-1}|$ grows (actively diverging) or if $n$ exceeds a budget. Report the failure explicitly rather than looping forever.
+
+**Bonus fourth safeguard.** Finite-difference derivative fallback if $f'$ is unavailable or returns zero. $f'(x) \approx (f(x + \delta) - f(x - \delta))/(2\delta)$ with $\delta$ chosen $\sim \sqrt{\varepsilon} |x|$.
+
+**The right tool.** `scipy.optimize.brentq` combines bisection + inverse-quadratic interpolation; always converges on a bracketed root, no derivative needed. `scipy.optimize.newton` adds Newton with secant fallback and damping. Only roll your own for the lab — in production, use the library.
+
+</details>
+:::
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const cards = Array.from(document.querySelectorAll('.exercise-card'));
+  const shuffleBtn = document.getElementById('exercise-shuffle');
+  const showAllBtn = document.getElementById('exercise-show-all');
+  const counter = document.getElementById('exercise-count');
+  let lastIdx = -1;
+
+  function showAll() {
+    cards.forEach(c => c.style.display = '');
+    counter.textContent = `Showing all ${cards.length}`;
+  }
+  function showRandom() {
+    if (cards.length === 0) return;
+    let idx;
+    do { idx = Math.floor(Math.random() * cards.length); }
+    while (cards.length > 1 && idx === lastIdx);
+    lastIdx = idx;
+    cards.forEach((c, i) => c.style.display = (i === idx) ? '' : 'none');
+    counter.textContent = `Exercise ${idx + 1} of ${cards.length}`;
+    cards[idx].scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  shuffleBtn.addEventListener('click', showRandom);
+  showAllBtn.addEventListener('click', showAll);
+  showAll();
+});
+</script>
+
+Return to the [course home](index.qmd).

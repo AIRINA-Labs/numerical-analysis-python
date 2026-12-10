@@ -55,3 +55,15 @@ One course from the [AIRINA Labs catalogue](https://airina-labs.github.io/course
 - [**Linear Algebra with Julia**](https://airina-labs.github.io/linear-algebra-julia/) — the linear-systems and decomposition machinery under many numerical methods
 - [**Machine Learning**](https://airina-labs.github.io/machine-learning/) — where you reach for numerical optimisation, root finding, and quadrature inside model training
 - [**TDA**](https://airina-labs.github.io/tda/) — persistence computation is numerically subtle; stability depends on conditioning
+
+## Take this course home
+
+::: {.download-panel}
+
+**Repository.** <https://github.com/AIRINA-Labs/numerical-analysis-python> — source for every lecture, lab, and figure. Licensed CC BY 4.0; remix freely with attribution.
+
+**Full archive (.zip).** [`numerical-analysis-python-main.zip`](https://github.com/AIRINA-Labs/numerical-analysis-python/archive/refs/heads/main.zip) — the complete course tree as a snapshot; read offline or fork locally.
+
+**Fix a bug / suggest a change.** Open an [issue](https://github.com/AIRINA-Labs/numerical-analysis-python/issues/new), or click *Edit this page* in the top-right of any lecture to send a pull request.
+
+:::
