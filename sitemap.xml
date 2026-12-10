@@ -1,39 +1,43 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://airina-labs.github.io/numerical-analysis-python/labs/01-root-finding.html</loc>
-    <lastmod>2026-12-09T05:10:59.190Z</lastmod>
-  </url>
-  <url>
     <loc>https://airina-labs.github.io/numerical-analysis-python/index.html</loc>
-    <lastmod>2026-12-09T05:10:59.190Z</lastmod>
-  </url>
-  <url>
-    <loc>https://airina-labs.github.io/numerical-analysis-python/lectures/03-interpolation.html</loc>
-    <lastmod>2026-12-09T05:10:59.191Z</lastmod>
-  </url>
-  <url>
-    <loc>https://airina-labs.github.io/numerical-analysis-python/lectures/04-integration.html</loc>
-    <lastmod>2026-12-09T05:10:59.191Z</lastmod>
+    <lastmod>2026-12-10T20:20:17.608Z</lastmod>
   </url>
   <url>
     <loc>https://airina-labs.github.io/numerical-analysis-python/lectures/05-odes.html</loc>
-    <lastmod>2026-12-09T05:10:59.191Z</lastmod>
+    <lastmod>2026-12-10T20:20:17.609Z</lastmod>
   </url>
   <url>
     <loc>https://airina-labs.github.io/numerical-analysis-python/lectures/02-root-finding.html</loc>
-    <lastmod>2026-12-09T05:10:59.191Z</lastmod>
-  </url>
-  <url>
-    <loc>https://airina-labs.github.io/numerical-analysis-python/lectures/01-errors-conditioning.html</loc>
-    <lastmod>2026-12-09T05:10:59.191Z</lastmod>
+    <lastmod>2026-12-10T20:20:17.609Z</lastmod>
   </url>
   <url>
     <loc>https://airina-labs.github.io/numerical-analysis-python/about.html</loc>
-    <lastmod>2026-12-09T05:10:59.190Z</lastmod>
+    <lastmod>2026-12-10T20:20:17.608Z</lastmod>
+  </url>
+  <url>
+    <loc>https://airina-labs.github.io/numerical-analysis-python/labs/01-root-finding.html</loc>
+    <lastmod>2026-12-10T20:20:17.608Z</lastmod>
   </url>
   <url>
     <loc>https://airina-labs.github.io/numerical-analysis-python/resources.html</loc>
-    <lastmod>2026-12-09T05:10:59.191Z</lastmod>
+    <lastmod>2026-12-10T20:20:17.609Z</lastmod>
+  </url>
+  <url>
+    <loc>https://airina-labs.github.io/numerical-analysis-python/exercises.html</loc>
+    <lastmod>2026-12-10T20:20:17.608Z</lastmod>
+  </url>
+  <url>
+    <loc>https://airina-labs.github.io/numerical-analysis-python/lectures/03-interpolation.html</loc>
+    <lastmod>2026-12-10T20:20:17.609Z</lastmod>
+  </url>
+  <url>
+    <loc>https://airina-labs.github.io/numerical-analysis-python/lectures/04-integration.html</loc>
+    <lastmod>2026-12-10T20:20:17.609Z</lastmod>
+  </url>
+  <url>
+    <loc>https://airina-labs.github.io/numerical-analysis-python/lectures/01-errors-conditioning.html</loc>
+    <lastmod>2026-12-10T20:20:17.608Z</lastmod>
   </url>
 </urlset>

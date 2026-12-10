@@ -1,137 +1,5 @@
 [
   {
-    "objectID": "labs/01-root-finding.html",
-    "href": "labs/01-root-finding.html",
-    "title": "Lab 1 · Three root-finders compared",
-    "section": "",
-    "text": "Implement bisection, Newton, and secant from scratch; apply all three to the same function; plot their error-vs-iteration curves on a log scale so the convergence rates are visible; compare timings against scipy.optimize.brentq.\nBy the end you should see three straight lines on a log plot, with very different slopes — linear, superlinear, and quadratic.",
-    "crumbs": [
-      "Overview",
-      "Labs",
-      "Lab 1 · Three root-finders compared"
-    ]
-  },
-  {
-    "objectID": "labs/01-root-finding.html#goal",
-    "href": "labs/01-root-finding.html#goal",
-    "title": "Lab 1 · Three root-finders compared",
-    "section": "",
-    "text": "Implement bisection, Newton, and secant from scratch; apply all three to the same function; plot their error-vs-iteration curves on a log scale so the convergence rates are visible; compare timings against scipy.optimize.brentq.\nBy the end you should see three straight lines on a log plot, with very different slopes — linear, superlinear, and quadratic.",
-    "crumbs": [
-      "Overview",
-      "Labs",
-      "Lab 1 · Three root-finders compared"
-    ]
-  },
-  {
-    "objectID": "labs/01-root-finding.html#setup",
-    "href": "labs/01-root-finding.html#setup",
-    "title": "Lab 1 · Three root-finders compared",
-    "section": "1. Setup",
-    "text": "1. Setup\nimport numpy as np\nimport matplotlib.pyplot as plt\nimport time\nfrom scipy.optimize import brentq",
-    "crumbs": [
-      "Overview",
-      "Labs",
-      "Lab 1 · Three root-finders compared"
-    ]
-  },
-  {
-    "objectID": "labs/01-root-finding.html#the-test-function",
-    "href": "labs/01-root-finding.html#the-test-function",
-    "title": "Lab 1 · Three root-finders compared",
-    "section": "2. The test function",
-    "text": "2. The test function\nf(x) = x^3 - 2x - 5. Simple cubic, has exactly one real root near x^* \\approx 2.0946. Derivative f'(x) = 3x^2 - 2.\ndef f(x):  return x**3 - 2*x - 5\ndef df(x): return 3*x**2 - 2\n\n# Ground truth from a very tight bracketed solver\nx_star = brentq(f, 1, 3, xtol=1e-16, rtol=1e-16)\nprint(f\"x* = {x_star:.16f}\")",
-    "crumbs": [
-      "Overview",
-      "Labs",
-      "Lab 1 · Three root-finders compared"
-    ]
-  },
-  {
-    "objectID": "labs/01-root-finding.html#instrumented-bisection",
-    "href": "labs/01-root-finding.html#instrumented-bisection",
-    "title": "Lab 1 · Three root-finders compared",
-    "section": "3. Instrumented bisection",
-    "text": "3. Instrumented bisection\nReturn the full history of iterates so we can plot convergence.\ndef bisection(f, a, b, tol=1e-14, max_iter=100):\n    history = []\n    fa, fb = f(a), f(b)\n    assert fa * fb &lt; 0\n    for _ in range(max_iter):\n        c = (a + b) / 2\n        history.append(c)\n        fc = f(c)\n        if abs(fc) &lt; tol:\n            return c, history\n        if fa * fc &lt; 0:\n            b, fb = c, fc\n        else:\n            a, fa = c, fc\n    return c, history",
-    "crumbs": [
-      "Overview",
-      "Labs",
-      "Lab 1 · Three root-finders compared"
-    ]
-  },
-  {
-    "objectID": "labs/01-root-finding.html#instrumented-newton",
-    "href": "labs/01-root-finding.html#instrumented-newton",
-    "title": "Lab 1 · Three root-finders compared",
-    "section": "4. Instrumented Newton",
-    "text": "4. Instrumented Newton\ndef newton(f, df, x0, tol=1e-14, max_iter=50):\n    history = [x0]\n    x = x0\n    for _ in range(max_iter):\n        fx = f(x)\n        if abs(fx) &lt; tol:\n            return x, history\n        x = x - fx / df(x)\n        history.append(x)\n    return x, history",
-    "crumbs": [
-      "Overview",
-      "Labs",
-      "Lab 1 · Three root-finders compared"
-    ]
-  },
-  {
-    "objectID": "labs/01-root-finding.html#instrumented-secant",
-    "href": "labs/01-root-finding.html#instrumented-secant",
-    "title": "Lab 1 · Three root-finders compared",
-    "section": "5. Instrumented secant",
-    "text": "5. Instrumented secant\ndef secant(f, x0, x1, tol=1e-14, max_iter=60):\n    history = [x0, x1]\n    f0, f1 = f(x0), f(x1)\n    for _ in range(max_iter):\n        if abs(f1) &lt; tol:\n            return x1, history\n        x2 = x1 - f1 * (x1 - x0) / (f1 - f0)\n        history.append(x2)\n        x0, f0 = x1, f1\n        x1, f1 = x2, f(x2)\n    return x1, history",
-    "crumbs": [
-      "Overview",
-      "Labs",
-      "Lab 1 · Three root-finders compared"
-    ]
-  },
-  {
-    "objectID": "labs/01-root-finding.html#run-all-three",
-    "href": "labs/01-root-finding.html#run-all-three",
-    "title": "Lab 1 · Three root-finders compared",
-    "section": "6. Run all three",
-    "text": "6. Run all three\n_, hist_b = bisection(f, 1.0, 3.0)\n_, hist_n = newton(f, df, 2.5)\n_, hist_s = secant(f, 1.0, 3.0)\n\nerr_b = [abs(x - x_star) for x in hist_b]\nerr_n = [abs(x - x_star) for x in hist_n]\nerr_s = [abs(x - x_star) for x in hist_s]\n\nprint(f\"Bisection iterations: {len(hist_b)}\")\nprint(f\"Newton iterations:    {len(hist_n)}\")\nprint(f\"Secant iterations:    {len(hist_s)}\")\nExpected: bisection ~50, Newton ~5, secant ~8.",
-    "crumbs": [
-      "Overview",
-      "Labs",
-      "Lab 1 · Three root-finders compared"
-    ]
-  },
-  {
-    "objectID": "labs/01-root-finding.html#plot",
-    "href": "labs/01-root-finding.html#plot",
-    "title": "Lab 1 · Three root-finders compared",
-    "section": "7. Plot",
-    "text": "7. Plot\nfig, ax = plt.subplots(figsize=(7, 4.5))\nax.semilogy(err_b, \"-o\", ms=4, label=\"Bisection (linear)\")\nax.semilogy(err_n, \"-s\", ms=4, label=\"Newton (quadratic)\")\nax.semilogy(err_s, \"-^\", ms=4, label=\"Secant (superlinear)\")\nax.set_xlabel(\"Iteration\")\nax.set_ylabel(r\"$|x_n - x^*|$\")\nax.set_title(\"Convergence: three root-finders on $x^3 - 2x - 5$\")\nax.legend(); ax.grid(which=\"both\", alpha=0.3)\nYou should see three straight lines (on log scale):\n\nBisection: shallow slope, perfectly straight — one bit of accuracy per step.\nSecant: steeper slope, mostly straight.\nNewton: steepest, curves downward (quadratic, not linear-in-log).",
-    "crumbs": [
-      "Overview",
-      "Labs",
-      "Lab 1 · Three root-finders compared"
-    ]
-  },
-  {
-    "objectID": "labs/01-root-finding.html#timing-against-scipy",
-    "href": "labs/01-root-finding.html#timing-against-scipy",
-    "title": "Lab 1 · Three root-finders compared",
-    "section": "8. Timing against SciPy",
-    "text": "8. Timing against SciPy\ntimes = {}\nfor name, call in [\n    (\"bisection (ours)\", lambda: bisection(f, 1.0, 3.0)),\n    (\"newton (ours)\",    lambda: newton(f, df, 2.5)),\n    (\"secant (ours)\",    lambda: secant(f, 1.0, 3.0)),\n    (\"brentq (SciPy)\",   lambda: brentq(f, 1.0, 3.0, xtol=1e-14)),\n]:\n    t0 = time.perf_counter()\n    for _ in range(10_000):\n        call()\n    times[name] = (time.perf_counter() - t0) / 10_000 * 1e6   # µs per call\n\nfor name, t in times.items():\n    print(f\"{name:&lt;22} {t:&gt;6.2f} µs/call\")\nSciPy’s brentq is typically 2–10× faster than hand-rolled Python — Fortran under the hood. The point of writing the methods by hand was never performance; it’s to understand what the library is doing.",
-    "crumbs": [
-      "Overview",
-      "Labs",
-      "Lab 1 · Three root-finders compared"
-    ]
-  },
-  {
-    "objectID": "labs/01-root-finding.html#try-this",
-    "href": "labs/01-root-finding.html#try-this",
-    "title": "Lab 1 · Three root-finders compared",
-    "section": "Try this",
-    "text": "Try this\n\nChange the starting point for Newton to x0 = 0.1. Does it still converge? Why not? (Hint: f'(x) = 0 at x = \\pm\\sqrt{2/3}.)\nModify the stopping criterion to use abs(x_new - x_old) &lt; tol instead of abs(f(x)) &lt; tol. Does this change the behaviour at nearly-flat regions?\nApply all three methods to f(x) = x^3 (triple root at 0). What happens to Newton’s convergence rate? (Hint: no longer quadratic — the standard rate requires a simple root.)",
-    "crumbs": [
-      "Overview",
-      "Labs",
-      "Lab 1 · Three root-finders compared"
-    ]
-  },
-  {
     "objectID": "index.html",
     "href": "index.html",
     "title": "Numerical Analysis with Python",
@@ -192,171 +60,13 @@
     ]
   },
   {
-    "objectID": "lectures/03-interpolation.html",
-    "href": "lectures/03-interpolation.html",
-    "title": "3 · Interpolation and approximation",
-    "section": "",
-    "text": "WarningStatus\n\n\n\nDraft outline — full content to follow.",
+    "objectID": "index.html#take-this-course-home",
+    "href": "index.html#take-this-course-home",
+    "title": "Numerical Analysis with Python",
+    "section": "Take this course home",
+    "text": "Take this course home\n\nRepository. https://github.com/AIRINA-Labs/numerical-analysis-python — source for every lecture, lab, and figure. Licensed CC BY 4.0; remix freely with attribution.\nFull archive (.zip). numerical-analysis-python-main.zip — the complete course tree as a snapshot; read offline or fork locally.\nFix a bug / suggest a change. Open an issue, or click Edit this page in the top-right of any lecture to send a pull request.",
     "crumbs": [
-      "Overview",
-      "Lectures",
-      "3 · Interpolation and approximation"
-    ]
-  },
-  {
-    "objectID": "lectures/03-interpolation.html#two-different-problems-with-the-same-name",
-    "href": "lectures/03-interpolation.html#two-different-problems-with-the-same-name",
-    "title": "3 · Interpolation and approximation",
-    "section": "Two different problems with the same name",
-    "text": "Two different problems with the same name\n\nInterpolation: given (x_i, y_i), find a function g with g(x_i) = y_i exactly at every node. Nodes are sacred.\nApproximation: given (x_i, y_i) possibly noisy, find a function g close to the data in some average sense. Nodes are negotiable.\n\nChoose interpolation when nodes are exact (grid points of a PDE solver). Choose approximation when nodes have noise (measurements, observations).",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "3 · Interpolation and approximation"
-    ]
-  },
-  {
-    "objectID": "lectures/03-interpolation.html#polynomial-interpolation",
-    "href": "lectures/03-interpolation.html#polynomial-interpolation",
-    "title": "3 · Interpolation and approximation",
-    "section": "Polynomial interpolation",
-    "text": "Polynomial interpolation\nLagrange form: a unique polynomial of degree \\le n passes through n+1 nodes.\n\np(x) = \\sum_{i=0}^n y_i \\prod_{j \\ne i} \\frac{x - x_j}{x_i - x_j}.\n\nRunge’s phenomenon: for equally spaced nodes on a wide interval, high-degree polynomials oscillate wildly near the endpoints. Mitigation: use Chebyshev nodes (clustered near endpoints) or go to splines.\nimport numpy as np\nfrom scipy.interpolate import lagrange",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "3 · Interpolation and approximation"
-    ]
-  },
-  {
-    "objectID": "lectures/03-interpolation.html#splines",
-    "href": "lectures/03-interpolation.html#splines",
-    "title": "3 · Interpolation and approximation",
-    "section": "Splines",
-    "text": "Splines\nPiecewise polynomials with continuity constraints at the knots. Natural cubic spline: C^2 everywhere, no oscillation, excellent default for smooth data.\nfrom scipy.interpolate import CubicSpline\ncs = CubicSpline(x, y, bc_type=\"natural\")",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "3 · Interpolation and approximation"
-    ]
-  },
-  {
-    "objectID": "lectures/03-interpolation.html#least-squares-approximation",
-    "href": "lectures/03-interpolation.html#least-squares-approximation",
-    "title": "3 · Interpolation and approximation",
-    "section": "Least-squares approximation",
-    "text": "Least-squares approximation\nFor noisy data, minimise \\sum (p(x_i) - y_i)^2 over polynomials of degree \\le d. Closed-form via normal equations (Cholesky) or QR — see the Linear Algebra with Julia course, Lecture 4.\ncoefs = np.polyfit(x, y, deg=3)",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "3 · Interpolation and approximation"
-    ]
-  },
-  {
-    "objectID": "lectures/03-interpolation.html#which-method-when",
-    "href": "lectures/03-interpolation.html#which-method-when",
-    "title": "3 · Interpolation and approximation",
-    "section": "Which method, when",
-    "text": "Which method, when\n\n\n\nNodes\nData quality\nReach for\n\n\n\n\nEqually spaced, few\nExact\nLagrange polynomial\n\n\nAny spacing, many\nExact\nCubic spline\n\n\nAny spacing\nNoisy\nPolynomial LS or smoothing spline\n\n\nOscillatory function\nExact\nTrigonometric (FFT) or Chebyshev",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "3 · Interpolation and approximation"
-    ]
-  },
-  {
-    "objectID": "lectures/03-interpolation.html#next",
-    "href": "lectures/03-interpolation.html#next",
-    "title": "3 · Interpolation and approximation",
-    "section": "Next",
-    "text": "Next\n→ Lecture 4 · Numerical integration",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "3 · Interpolation and approximation"
-    ]
-  },
-  {
-    "objectID": "lectures/04-integration.html",
-    "href": "lectures/04-integration.html",
-    "title": "4 · Numerical integration",
-    "section": "",
-    "text": "WarningStatus\n\n\n\nDraft outline — full content to follow.",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "4 · Numerical integration"
-    ]
-  },
-  {
-    "objectID": "lectures/04-integration.html#the-problem",
-    "href": "lectures/04-integration.html#the-problem",
-    "title": "4 · Numerical integration",
-    "section": "The problem",
-    "text": "The problem\nCompute \\int_a^b f(x) \\, dx when the antiderivative is unknown or inconvenient. Three families of methods, ordered by sophistication.",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "4 · Numerical integration"
-    ]
-  },
-  {
-    "objectID": "lectures/04-integration.html#newtoncotes-closed-forms",
-    "href": "lectures/04-integration.html#newtoncotes-closed-forms",
-    "title": "4 · Numerical integration",
-    "section": "Newton–Cotes (closed forms)",
-    "text": "Newton–Cotes (closed forms)\nApproximate f by a polynomial through equally spaced nodes, integrate the polynomial exactly.\n\nTrapezoidal rule: error O(h^2) for smooth f.\nSimpson’s rule: error O(h^4). Free lunch over trapezoidal.\nSimpson’s 3/8 and higher: diminishing returns, numerical stability worse.\n\nfrom scipy.integrate import trapezoid, simpson",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "4 · Numerical integration"
-    ]
-  },
-  {
-    "objectID": "lectures/04-integration.html#gauss-quadrature",
-    "href": "lectures/04-integration.html#gauss-quadrature",
-    "title": "4 · Numerical integration",
-    "section": "Gauss quadrature",
-    "text": "Gauss quadrature\nChoose node positions as well as weights. For smooth integrands, n-point Gauss–Legendre is exact on polynomials of degree \\le 2n-1 — twice the degree of Newton–Cotes with n points.\nfrom scipy.integrate import fixed_quad   # Gauss-Legendre\nI, _ = fixed_quad(f, a, b, n=10)",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "4 · Numerical integration"
-    ]
-  },
-  {
-    "objectID": "lectures/04-integration.html#adaptive-quadrature",
-    "href": "lectures/04-integration.html#adaptive-quadrature",
-    "title": "4 · Numerical integration",
-    "section": "Adaptive quadrature",
-    "text": "Adaptive quadrature\nSplit the interval; estimate the error on each subinterval; refine where the error is largest. scipy.integrate.quad is Fortran QUADPACK — adaptive, robust, usually the right default.\nfrom scipy.integrate import quad\nI, err_est = quad(f, a, b)",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "4 · Numerical integration"
-    ]
-  },
-  {
-    "objectID": "lectures/04-integration.html#when-monte-carlo-wins",
-    "href": "lectures/04-integration.html#when-monte-carlo-wins",
-    "title": "4 · Numerical integration",
-    "section": "When Monte Carlo wins",
-    "text": "When Monte Carlo wins\n\nHigh dimension. Quadrature has error O(n^{-p/d}) in d dimensions; Monte Carlo has O(n^{-1/2}) regardless of d. For d \\gtrsim 5, MC is already competitive; for d \\gtrsim 10, MC dominates.\nDiscontinuous or badly behaved integrands. Adaptive quadrature can thrash; MC degrades gracefully.\nExpectation computations in ML (variational inference, RL returns): MC + importance sampling is the only game in town.\n\n# Simple Monte Carlo estimate of ∫_0^1 f(x) dx\nsamples = np.random.random(10_000)\nI_mc = np.mean(f(samples))",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "4 · Numerical integration"
-    ]
-  },
-  {
-    "objectID": "lectures/04-integration.html#next",
-    "href": "lectures/04-integration.html#next",
-    "title": "4 · Numerical integration",
-    "section": "Next",
-    "text": "Next\n→ Lecture 5 · Numerical ODEs",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "4 · Numerical integration"
+      "Overview"
     ]
   },
   {
@@ -528,6 +238,471 @@
     ]
   },
   {
+    "objectID": "about.html",
+    "href": "about.html",
+    "title": "About this course",
+    "section": "",
+    "text": "An upper-undergraduate / early-graduate course on numerical analysis, taught in Python and delivered open-access by AIRINA Labs.",
+    "crumbs": [
+      "Overview",
+      "About"
+    ]
+  },
+  {
+    "objectID": "about.html#scope-and-audience",
+    "href": "about.html#scope-and-audience",
+    "title": "About this course",
+    "section": "",
+    "text": "An upper-undergraduate / early-graduate course on numerical analysis, taught in Python and delivered open-access by AIRINA Labs.",
+    "crumbs": [
+      "Overview",
+      "About"
+    ]
+  },
+  {
+    "objectID": "about.html#prerequisites",
+    "href": "about.html#prerequisites",
+    "title": "About this course",
+    "section": "Prerequisites",
+    "text": "Prerequisites\n\n\n\n\n\n\n\nTopic\nLevel needed\n\n\n\n\nCalculus\nSingle variable + a little multivariable\n\n\nLinear algebra\nMatrices, systems Ax = b, eigenvalues\n\n\nPython\nnumpy / matplotlib fluency\n\n\nAnalysis\nHelpful (continuity, derivatives, Taylor) — not strictly required",
+    "crumbs": [
+      "Overview",
+      "About"
+    ]
+  },
+  {
+    "objectID": "about.html#software",
+    "href": "about.html#software",
+    "title": "About this course",
+    "section": "Software",
+    "text": "Software\n# Install Python 3.11+ and the stack\npip install numpy scipy matplotlib jupyter\n# Optional: pip install sympy for symbolic sanity checks\nA pinned requirements.txt will ship once labs stabilise.",
+    "crumbs": [
+      "Overview",
+      "About"
+    ]
+  },
+  {
+    "objectID": "about.html#licence",
+    "href": "about.html#licence",
+    "title": "About this course",
+    "section": "Licence",
+    "text": "Licence\n\nContent: CC BY 4.0\nCode: MIT",
+    "crumbs": [
+      "Overview",
+      "About"
+    ]
+  },
+  {
+    "objectID": "about.html#citation",
+    "href": "about.html#citation",
+    "title": "About this course",
+    "section": "Citation",
+    "text": "Citation\n@misc{airina2026napython,\n  title        = {Numerical Analysis with Python},\n  author       = {{AIRINA Labs}},\n  year         = {2026},\n  howpublished = {\\url{https://airina-labs.github.io/numerical-analysis-python/}},\n  note         = {Open-access course site}\n}",
+    "crumbs": [
+      "Overview",
+      "About"
+    ]
+  },
+  {
+    "objectID": "about.html#related",
+    "href": "about.html#related",
+    "title": "About this course",
+    "section": "Related",
+    "text": "Related\n\nFull catalogue · Linear Algebra with Julia · ML · MLOps · TDA\nNumerical Analysis PDF notes (FR + EN) — self-contained textbook companion",
+    "crumbs": [
+      "Overview",
+      "About"
+    ]
+  },
+  {
+    "objectID": "labs/01-root-finding.html",
+    "href": "labs/01-root-finding.html",
+    "title": "Lab 1 · Three root-finders compared",
+    "section": "",
+    "text": "Implement bisection, Newton, and secant from scratch; apply all three to the same function; plot their error-vs-iteration curves on a log scale so the convergence rates are visible; compare timings against scipy.optimize.brentq.\nBy the end you should see three straight lines on a log plot, with very different slopes — linear, superlinear, and quadratic.",
+    "crumbs": [
+      "Overview",
+      "Labs",
+      "Lab 1 · Three root-finders compared"
+    ]
+  },
+  {
+    "objectID": "labs/01-root-finding.html#goal",
+    "href": "labs/01-root-finding.html#goal",
+    "title": "Lab 1 · Three root-finders compared",
+    "section": "",
+    "text": "Implement bisection, Newton, and secant from scratch; apply all three to the same function; plot their error-vs-iteration curves on a log scale so the convergence rates are visible; compare timings against scipy.optimize.brentq.\nBy the end you should see three straight lines on a log plot, with very different slopes — linear, superlinear, and quadratic.",
+    "crumbs": [
+      "Overview",
+      "Labs",
+      "Lab 1 · Three root-finders compared"
+    ]
+  },
+  {
+    "objectID": "labs/01-root-finding.html#setup",
+    "href": "labs/01-root-finding.html#setup",
+    "title": "Lab 1 · Three root-finders compared",
+    "section": "1. Setup",
+    "text": "1. Setup\nimport numpy as np\nimport matplotlib.pyplot as plt\nimport time\nfrom scipy.optimize import brentq",
+    "crumbs": [
+      "Overview",
+      "Labs",
+      "Lab 1 · Three root-finders compared"
+    ]
+  },
+  {
+    "objectID": "labs/01-root-finding.html#the-test-function",
+    "href": "labs/01-root-finding.html#the-test-function",
+    "title": "Lab 1 · Three root-finders compared",
+    "section": "2. The test function",
+    "text": "2. The test function\nf(x) = x^3 - 2x - 5. Simple cubic, has exactly one real root near x^* \\approx 2.0946. Derivative f'(x) = 3x^2 - 2.\ndef f(x):  return x**3 - 2*x - 5\ndef df(x): return 3*x**2 - 2\n\n# Ground truth from a very tight bracketed solver\nx_star = brentq(f, 1, 3, xtol=1e-16, rtol=1e-16)\nprint(f\"x* = {x_star:.16f}\")",
+    "crumbs": [
+      "Overview",
+      "Labs",
+      "Lab 1 · Three root-finders compared"
+    ]
+  },
+  {
+    "objectID": "labs/01-root-finding.html#instrumented-bisection",
+    "href": "labs/01-root-finding.html#instrumented-bisection",
+    "title": "Lab 1 · Three root-finders compared",
+    "section": "3. Instrumented bisection",
+    "text": "3. Instrumented bisection\nReturn the full history of iterates so we can plot convergence.\ndef bisection(f, a, b, tol=1e-14, max_iter=100):\n    history = []\n    fa, fb = f(a), f(b)\n    assert fa * fb &lt; 0\n    for _ in range(max_iter):\n        c = (a + b) / 2\n        history.append(c)\n        fc = f(c)\n        if abs(fc) &lt; tol:\n            return c, history\n        if fa * fc &lt; 0:\n            b, fb = c, fc\n        else:\n            a, fa = c, fc\n    return c, history",
+    "crumbs": [
+      "Overview",
+      "Labs",
+      "Lab 1 · Three root-finders compared"
+    ]
+  },
+  {
+    "objectID": "labs/01-root-finding.html#instrumented-newton",
+    "href": "labs/01-root-finding.html#instrumented-newton",
+    "title": "Lab 1 · Three root-finders compared",
+    "section": "4. Instrumented Newton",
+    "text": "4. Instrumented Newton\ndef newton(f, df, x0, tol=1e-14, max_iter=50):\n    history = [x0]\n    x = x0\n    for _ in range(max_iter):\n        fx = f(x)\n        if abs(fx) &lt; tol:\n            return x, history\n        x = x - fx / df(x)\n        history.append(x)\n    return x, history",
+    "crumbs": [
+      "Overview",
+      "Labs",
+      "Lab 1 · Three root-finders compared"
+    ]
+  },
+  {
+    "objectID": "labs/01-root-finding.html#instrumented-secant",
+    "href": "labs/01-root-finding.html#instrumented-secant",
+    "title": "Lab 1 · Three root-finders compared",
+    "section": "5. Instrumented secant",
+    "text": "5. Instrumented secant\ndef secant(f, x0, x1, tol=1e-14, max_iter=60):\n    history = [x0, x1]\n    f0, f1 = f(x0), f(x1)\n    for _ in range(max_iter):\n        if abs(f1) &lt; tol:\n            return x1, history\n        x2 = x1 - f1 * (x1 - x0) / (f1 - f0)\n        history.append(x2)\n        x0, f0 = x1, f1\n        x1, f1 = x2, f(x2)\n    return x1, history",
+    "crumbs": [
+      "Overview",
+      "Labs",
+      "Lab 1 · Three root-finders compared"
+    ]
+  },
+  {
+    "objectID": "labs/01-root-finding.html#run-all-three",
+    "href": "labs/01-root-finding.html#run-all-three",
+    "title": "Lab 1 · Three root-finders compared",
+    "section": "6. Run all three",
+    "text": "6. Run all three\n_, hist_b = bisection(f, 1.0, 3.0)\n_, hist_n = newton(f, df, 2.5)\n_, hist_s = secant(f, 1.0, 3.0)\n\nerr_b = [abs(x - x_star) for x in hist_b]\nerr_n = [abs(x - x_star) for x in hist_n]\nerr_s = [abs(x - x_star) for x in hist_s]\n\nprint(f\"Bisection iterations: {len(hist_b)}\")\nprint(f\"Newton iterations:    {len(hist_n)}\")\nprint(f\"Secant iterations:    {len(hist_s)}\")\nExpected: bisection ~50, Newton ~5, secant ~8.",
+    "crumbs": [
+      "Overview",
+      "Labs",
+      "Lab 1 · Three root-finders compared"
+    ]
+  },
+  {
+    "objectID": "labs/01-root-finding.html#plot",
+    "href": "labs/01-root-finding.html#plot",
+    "title": "Lab 1 · Three root-finders compared",
+    "section": "7. Plot",
+    "text": "7. Plot\nfig, ax = plt.subplots(figsize=(7, 4.5))\nax.semilogy(err_b, \"-o\", ms=4, label=\"Bisection (linear)\")\nax.semilogy(err_n, \"-s\", ms=4, label=\"Newton (quadratic)\")\nax.semilogy(err_s, \"-^\", ms=4, label=\"Secant (superlinear)\")\nax.set_xlabel(\"Iteration\")\nax.set_ylabel(r\"$|x_n - x^*|$\")\nax.set_title(\"Convergence: three root-finders on $x^3 - 2x - 5$\")\nax.legend(); ax.grid(which=\"both\", alpha=0.3)\nYou should see three straight lines (on log scale):\n\nBisection: shallow slope, perfectly straight — one bit of accuracy per step.\nSecant: steeper slope, mostly straight.\nNewton: steepest, curves downward (quadratic, not linear-in-log).",
+    "crumbs": [
+      "Overview",
+      "Labs",
+      "Lab 1 · Three root-finders compared"
+    ]
+  },
+  {
+    "objectID": "labs/01-root-finding.html#timing-against-scipy",
+    "href": "labs/01-root-finding.html#timing-against-scipy",
+    "title": "Lab 1 · Three root-finders compared",
+    "section": "8. Timing against SciPy",
+    "text": "8. Timing against SciPy\ntimes = {}\nfor name, call in [\n    (\"bisection (ours)\", lambda: bisection(f, 1.0, 3.0)),\n    (\"newton (ours)\",    lambda: newton(f, df, 2.5)),\n    (\"secant (ours)\",    lambda: secant(f, 1.0, 3.0)),\n    (\"brentq (SciPy)\",   lambda: brentq(f, 1.0, 3.0, xtol=1e-14)),\n]:\n    t0 = time.perf_counter()\n    for _ in range(10_000):\n        call()\n    times[name] = (time.perf_counter() - t0) / 10_000 * 1e6   # µs per call\n\nfor name, t in times.items():\n    print(f\"{name:&lt;22} {t:&gt;6.2f} µs/call\")\nSciPy’s brentq is typically 2–10× faster than hand-rolled Python — Fortran under the hood. The point of writing the methods by hand was never performance; it’s to understand what the library is doing.",
+    "crumbs": [
+      "Overview",
+      "Labs",
+      "Lab 1 · Three root-finders compared"
+    ]
+  },
+  {
+    "objectID": "labs/01-root-finding.html#try-this",
+    "href": "labs/01-root-finding.html#try-this",
+    "title": "Lab 1 · Three root-finders compared",
+    "section": "Try this",
+    "text": "Try this\n\nChange the starting point for Newton to x0 = 0.1. Does it still converge? Why not? (Hint: f'(x) = 0 at x = \\pm\\sqrt{2/3}.)\nModify the stopping criterion to use abs(x_new - x_old) &lt; tol instead of abs(f(x)) &lt; tol. Does this change the behaviour at nearly-flat regions?\nApply all three methods to f(x) = x^3 (triple root at 0). What happens to Newton’s convergence rate? (Hint: no longer quadratic — the standard rate requires a simple root.)",
+    "crumbs": [
+      "Overview",
+      "Labs",
+      "Lab 1 · Three root-finders compared"
+    ]
+  },
+  {
+    "objectID": "resources.html",
+    "href": "resources.html",
+    "title": "Resources",
+    "section": "",
+    "text": "Burden, Faires, Burden, Numerical Analysis. The workhorse undergraduate text; full proofs and plenty of worked examples.\nTrefethen, Bau, Numerical Linear Algebra. The reference for conditioning, stability, and matrix methods. Free preview: https://people.maths.ox.ac.uk/trefethen/text.html.\nHeath, Scientific Computing: An Introductory Survey. Broad, readable, excellent for self-study.\nNocedal, Wright, Numerical Optimization. Companion for the optimisation half of applied numerics.",
+    "crumbs": [
+      "Overview",
+      "Resources"
+    ]
+  },
+  {
+    "objectID": "resources.html#canonical-textbooks",
+    "href": "resources.html#canonical-textbooks",
+    "title": "Resources",
+    "section": "",
+    "text": "Burden, Faires, Burden, Numerical Analysis. The workhorse undergraduate text; full proofs and plenty of worked examples.\nTrefethen, Bau, Numerical Linear Algebra. The reference for conditioning, stability, and matrix methods. Free preview: https://people.maths.ox.ac.uk/trefethen/text.html.\nHeath, Scientific Computing: An Introductory Survey. Broad, readable, excellent for self-study.\nNocedal, Wright, Numerical Optimization. Companion for the optimisation half of applied numerics.",
+    "crumbs": [
+      "Overview",
+      "Resources"
+    ]
+  },
+  {
+    "objectID": "resources.html#python-stack",
+    "href": "resources.html#python-stack",
+    "title": "Resources",
+    "section": "Python stack",
+    "text": "Python stack\n\n\n\nPackage\nRole\n\n\n\n\nnumpy\nArrays, basic linear algebra\n\n\nscipy.optimize\nRoot finding, minimisation\n\n\nscipy.integrate\nQuadrature, ODEs\n\n\nscipy.interpolate\nSplines, Lagrange, barycentric\n\n\nscipy.linalg\nAdvanced linear algebra (LAPACK bindings)\n\n\nscipy.sparse\nSparse matrices + solvers\n\n\nmatplotlib\nPlotting (convergence curves, solution trajectories)\n\n\nsympy\nSymbolic sanity checks of numerical results\n\n\nnumba / jax\nWhen pure NumPy is too slow",
+    "crumbs": [
+      "Overview",
+      "Resources"
+    ]
+  },
+  {
+    "objectID": "resources.html#related-airina-courses",
+    "href": "resources.html#related-airina-courses",
+    "title": "Resources",
+    "section": "Related AIRINA courses",
+    "text": "Related AIRINA courses\n\nLinear Algebra with Julia — the decomposition machinery under direct solvers\nMachine Learning — where numerical optimisation shows up in anger (SGD, L-BFGS, Newton–CG)\nTDA — persistent-homology computation is numerically subtle\nEDO · EDP — the maths of what we’re approximating",
+    "crumbs": [
+      "Overview",
+      "Resources"
+    ]
+  },
+  {
+    "objectID": "resources.html#datasets-and-problems-to-practise-on",
+    "href": "resources.html#datasets-and-problems-to-practise-on",
+    "title": "Resources",
+    "section": "Datasets and problems to practise on",
+    "text": "Datasets and problems to practise on\n\nSmooth root-finding: polynomials of your own construction — vary multiplicity, see Newton break.\nStiff ODE: the Van der Pol oscillator at high \\mu. Compare RK45 vs BDF.\nQuadrature stress test: \\int_0^\\infty e^{-x^2} \\cos(10 x) \\, dx. Compare quad, fixed_quad, and Monte Carlo.\nInterpolation pathology: fit degree-20 polynomial to f(x) = \\tfrac{1}{1 + 25 x^2} on [-1, 1] with equally spaced nodes. Observe Runge’s phenomenon. Switch to Chebyshev nodes.",
+    "crumbs": [
+      "Overview",
+      "Resources"
+    ]
+  },
+  {
+    "objectID": "resources.html#suggested-exercise-sequence",
+    "href": "resources.html#suggested-exercise-sequence",
+    "title": "Resources",
+    "section": "Suggested exercise sequence",
+    "text": "Suggested exercise sequence\n\nReproduce Lab 1 on f(x) = \\cos(x) - x (a classical textbook root). Compare convergence rates.\nImplement adaptive Simpson from scratch; compare to scipy.integrate.quad on an oscillatory integrand.\nWrite a natural cubic spline solver by hand (tridiagonal system). Compare to CubicSpline.\nIntegrate the Lotka–Volterra ODE with explicit Euler and with RK4. Plot phase portraits; compare energy drift.",
+    "crumbs": [
+      "Overview",
+      "Resources"
+    ]
+  },
+  {
+    "objectID": "exercises.html",
+    "href": "exercises.html",
+    "title": "Exercises",
+    "section": "",
+    "text": "The exercises are graded easy / medium / hard and tagged by lecture. Solutions sit behind an expandable Show solution fold — try to write yours down first. Items marked open have no single correct answer; a satisfactory response is graded on the quality of the argument, not a numeric match.",
+    "crumbs": [
+      "Overview",
+      "Exercises"
+    ]
+  },
+  {
+    "objectID": "exercises.html#the-bank",
+    "href": "exercises.html#the-bank",
+    "title": "Exercises",
+    "section": "The bank",
+    "text": "The bank\n\nExercise 01 · Lecture 1 — Errors and conditioning · easy · floating-point\nWhat is machine epsilon \\varepsilon? State its value for IEEE 754 double precision, and name one quantity whose absolute value you should never compare to a number smaller than \\varepsilon.\n\n\nShow solution\n\nMachine epsilon. \\varepsilon is the smallest number such that 1 + \\varepsilon \\ne 1 in floating-point arithmetic. It’s the relative precision of floating-point representation.\nIEEE 754 double. \\varepsilon = 2^{-52} \\approx 2.22 \\times 10^{-16}.\nNever-compare-smaller. The numerical difference between two computed numbers that should ideally be equal. If a == b mathematically but computed via different paths, their floating-point representations can differ by roughly \\varepsilon \\cdot \\max(|a|, |b|) due to rounding in individual operations. Testing abs(a - b) &lt; 1e-20 would wrongly flag them as unequal.\nCorrect pattern:\nabs(a - b) &lt; tol * max(abs(a), abs(b), 1.0)  # relative tolerance\n# or\nmath.isclose(a, b, rel_tol=1e-9, abs_tol=1e-12)\nClassic bug. Checking convergence of an iterative method via abs(x_new - x_old) &lt; 1e-18. For values around |x| \\sim 1, the smallest meaningful difference is \\sim \\varepsilon \\approx 2 \\times 10^{-16}; demanding 10^{-18} means the iteration never converges — not because it isn’t converging, but because the check is impossible to satisfy in floating point.\n\n\n\nExercise 02 · Lecture 1 — Errors and conditioning · medium · concepts\nDistinguish conditioning of a problem from stability of an algorithm. Give an example of an ill-conditioned problem.\n\n\nShow solution\n\n\nConditioning is a property of the mathematical problem: how sensitive the exact answer is to small perturbations of the input. A well-conditioned problem has small output changes for small input changes; ill-conditioned does the opposite. Quantified by the condition number \\kappa: |\\Delta y / y| \\lesssim \\kappa \\cdot |\\Delta x / x|.\nStability is a property of the algorithm that solves a problem: how much the algorithm amplifies rounding errors beyond what the problem inherently requires. A stable algorithm produces an answer close to what the exact algorithm would produce on slightly perturbed input.\n\nExample of ill-conditioned problem. Computing the eigenvalues of the Hilbert matrix H_{ij} = 1/(i + j - 1). The matrix H_{10} has \\kappa \\sim 10^{13}; any eigenvalue computation on it is doomed to lose \\sim 13 digits of input precision no matter how stable the algorithm. This is a property of the problem, not of QR or SVD.\nSeparating them. For linear systems Ax = b: condition number is \\kappa(A) = \\|A\\| \\|A^{-1}\\| (problem-level). Gaussian elimination without pivoting is unstable on moderate A. Partial-pivoted LU is stable — the computed solution matches the exact solution of (A + \\Delta A)x = b for small \\|\\Delta A\\|. But even with a stable algorithm, the answer is only accurate to \\sim \\kappa(A) \\cdot \\varepsilon because the problem itself is ill-conditioned.\nRule. Stable algorithm on ill-conditioned problem = still inaccurate. You cannot engineer around conditioning; you need to reformulate the problem (preconditioning, regularisation, change of variables).\n\n\n\nExercise 03 · Lecture 2 — Root finding · easy · bisection\nThe bisection method converges linearly with rate 1/2. State this precisely and explain its main robustness advantage.\n\n\nShow solution\n\nPrecise statement. If f is continuous on [a, b] with f(a) \\cdot f(b) &lt; 0, bisection generates a sequence of intervals [a_n, b_n] containing a root. The interval width satisfies \nb_n - a_n = \\frac{b_0 - a_0}{2^n}.\n So the error |x_n - x^*| \\le (b_0 - a_0) / 2^n — linear convergence with ratio 1/2. Each iteration gains \\log_{10} 2 \\approx 0.30 decimal digits; 10 iterations gives \\sim 3 digits, 50 iterations gives \\sim 15 digits.\nRobustness advantage. Bisection converges for any continuous f with a sign change. It does not need: - Smoothness of f beyond continuity. - Knowledge of f' (contrast with Newton). - A good starting guess (contrast with Newton). - Any numerical regularity (contrast with Newton near multiple roots).\nTrade-off. Linear convergence is slow. Newton achieves quadratic convergence: |x_{n+1} - x^*| \\le C |x_n - x^*|^2 — error squares every iteration, so ~5 iterations typically give machine precision from a good starting point. But Newton fails catastrophically without a good start or with non-smooth f.\nHybrid. Brent’s method combines bisection’s robustness with the speed of inverse-quadratic interpolation. scipy.optimize.brentq is the standard “give me a root in [a, b]” tool — always-converges with better-than-linear speed in practice.\n\n\n\nExercise 04 · Lecture 2 — Root finding · medium · newton\nState the Newton–Raphson iteration and the conditions under which it has quadratic local convergence.\n\n\nShow solution\n\nIteration. For f : \\mathbb{R} \\to \\mathbb{R} with root x^*: \nx_{n+1} = x_n - \\frac{f(x_n)}{f'(x_n)}.\n\nQuadratic convergence theorem. If f \\in C^2 near x^*, f'(x^*) \\ne 0, and x_0 is close enough to x^*, then \n|x_{n+1} - x^*| \\;\\le\\; \\frac{|f''(x^*)|}{2 |f'(x^*)|} \\cdot |x_n - x^*|^2.\n Error squares each iteration — 10^{-2}, 10^{-4}, 10^{-8}, 10^{-16} in four steps.\nRequired conditions: 1. f \\in C^2 near the root (smoothness). 2. f'(x^*) \\ne 0 — the root is simple, not multiple. Multiple roots make f' vanish, and the iteration degrades to linear convergence (and may not converge at all without modification). 3. Starting point x_0 in the basin of attraction — typically “close enough to x^*.” For general f, the basin can be complicated (think the Julia set for complex Newton).\nFailure modes. - f'(x_n) \\approx 0 for some n: division blows up, iteration jumps far from the root. - Oscillation: x_n and x_{n+1} repeatedly straddle the root. - Divergence: for non-convex f, Newton may walk away from the root entirely.\nSafeguard. Modified Newton: line search ensuring |f(x_{n+1})| &lt; |f(x_n)|; back-track if not. Or trust-region: constrain the step size. Standard scipy.optimize.newton adds these; a raw textbook Newton rarely works outside the hyperconvex regime.\n\n\n\nExercise 05 · Lecture 3 — Interpolation · medium · failure\nWhat is the Runge phenomenon? Give the classical example and state the practical fix.\n\n\nShow solution\n\nRunge phenomenon. Polynomial interpolation on equispaced nodes can diverge as the number of nodes grows — the interpolant oscillates wildly near the endpoints of the interval, even for smooth target functions.\nClassical example. Runge’s function f(x) = 1/(1 + 25x^2) on [-1, 1]. Interpolate at n+1 equispaced nodes. The maximum interpolation error \\|p_n - f\\|_\\infty \\to \\infty as n \\to \\infty, driven by huge oscillations near x = \\pm 1. Visible already at n = 10.\nWhy it happens. The Lebesgue constant \\Lambda_n (ratio of worst-case interpolation error to best polynomial approximation error) grows exponentially for equispaced nodes: \n\\Lambda_n \\sim \\frac{2^{n+1}}{e n \\log n}.\n A polynomial interpolant can be arbitrarily worse than the best polynomial approximation of the same degree.\nPractical fix: Chebyshev nodes. Interpolate at the nodes \nx_k = \\cos\\!\\left(\\frac{(2k - 1) \\pi}{2n}\\right), \\quad k = 1, \\ldots, n,\n clustered near the endpoints. Lebesgue constant grows only logarithmically: \\Lambda_n \\sim \\log n. For Runge’s function on Chebyshev nodes, the error decays exponentially in n — the opposite behavior.\nAlternative fix. Give up global polynomial interpolation and use piecewise methods: cubic splines (Exercise 6). For non-smooth functions, polynomials of any flavour struggle; splines are more robust.\n\n\n\nExercise 06 · Lecture 3 — Interpolation · medium · splines\nWhy are cubic splines the standard choice for piecewise polynomial interpolation?\n\n\nShow solution\n\nWhy cubic (degree 3) specifically. Three properties conspire to make it the sweet spot:\n\nMinimum degree for C^2 continuity. At each interior knot, matching function value, first derivative, and second derivative imposes 3 constraints. A cubic polynomial has 4 coefficients, leaving 1 degree of freedom — just enough to stitch the pieces together smoothly without over-constraining.\nMinimum degree for the natural “elastic beam” interpretation. A cubic spline s minimises \\int s''(x)^2 \\, dx among all C^2 interpolants of the given data. This is the curvature energy; cubics give the minimum-curvature interpolant. Lower-degree splines (linear, quadratic) aren’t smooth enough; higher-degree are smoother than needed but harder to compute and introduce oscillation.\nNumerical stability. The linear system for cubic spline coefficients is tridiagonal (banded), solvable in O(n) by Thomas algorithm. Higher-degree splines yield denser systems; linear splines don’t even have the smoothness most applications need.\n\nVariants. - Natural cubic spline: s''(x_0) = s''(x_n) = 0 at endpoints. The “true” minimum-curvature interpolant. - Clamped cubic spline: s'(x_0), s'(x_n) specified by user. - Not-a-knot cubic spline: enforce continuity of s''' at the first and last interior knots. Default in scipy.interpolate.CubicSpline.\nWhen cubic splines fail. Noisy data — the spline interpolates the noise. Use B-splines with smoothing (e.g., scipy.interpolate.UnivariateSpline with s &gt; 0) or local regression (LOWESS) instead. Also fail at discontinuities — they’ll smooth over sharp transitions. Use piecewise-linear or piecewise-constant for those.\n\n\n\nExercise 07 · Lecture 4 — Integration · easy · error-bound\nState the error bound for the composite trapezoidal rule approximation to \\int_a^b f(x) dx with n equal-width subintervals.\n\n\nShow solution\n\nComposite trapezoidal rule. Partition [a, b] into n equal subintervals of width h = (b - a)/n, with nodes x_i = a + ih. Then \nT_n = h \\left[ \\frac{f(x_0) + f(x_n)}{2} + \\sum_{i=1}^{n-1} f(x_i) \\right].\n\nError bound. For f \\in C^2[a, b], \n|E_n| = \\left| \\int_a^b f - T_n \\right| \\le \\frac{(b-a) h^2}{12} \\max_{x \\in [a, b]} |f''(x)|.\n So error scales as O(h^2) = O(n^{-2}).\nInterpretation. - Doubling n cuts the error by a factor of 4. - For a given f, the error is proportional to \\max|f''|. Functions with large curvature are harder to integrate; linear functions are exact. - 100 subintervals typically give ~4 significant digits for smooth f on bounded [a, b].\nComparison. Simpson’s rule gives O(h^4) error; Gauss quadrature of order n gives exact result for polynomials of degree 2n - 1 and exponential convergence for analytic f. Trapezoidal is the simplest useful rule; use it when (a) you need a quick estimate, (b) f is only known at equispaced points (e.g., sensor data), (c) f is periodic — then trapezoidal is actually exponentially accurate due to Euler–Maclaurin.\n\n\n\nExercise 08 · Lecture 4 — Integration · medium · simpson\nSimpson’s rule approximates \\int_a^b f(x) dx by fitting a quadratic through three equispaced points. Derive the formula from scratch for a single Simpson interval [a, b].\n\n\nShow solution\n\nSetup. Let h = (b - a)/2, m = (a + b)/2. Fit the unique quadratic p through (a, f(a)), (m, f(m)), (b, f(b)) and integrate p exactly.\nQuadratic: p(x) = \\alpha + \\beta (x - m) + \\gamma (x - m)^2 with constraints: \np(a) = f(a): \\quad \\alpha - \\beta h + \\gamma h^2 = f(a)\n \np(m) = f(m): \\quad \\alpha = f(m)\n \np(b) = f(b): \\quad \\alpha + \\beta h + \\gamma h^2 = f(b).\n\nFrom the second: \\alpha = f(m). Adding the other two: 2\\alpha + 2\\gamma h^2 = f(a) + f(b), so \\gamma h^2 = (f(a) + f(b))/2 - f(m). Subtracting: 2\\beta h = f(b) - f(a), so \\beta = (f(b) - f(a))/(2h).\nIntegrate. Changing variable u = x - m: \n\\int_a^b p(x)\\, dx = \\int_{-h}^{h} [\\alpha + \\beta u + \\gamma u^2]\\, du = 2\\alpha h + 0 + \\frac{2\\gamma h^3}{3}.\n\nSubstitute: \n\\int_a^b p(x) dx = 2 f(m) h + \\frac{2 h^3}{3} \\cdot \\frac{(f(a) + f(b))/2 - f(m)}{h^2} = 2 f(m) h + \\frac{2h}{3}\\left(\\frac{f(a) + f(b)}{2} - f(m)\\right).\n\nSimplify, using b - a = 2h: \n\\boxed{S = \\frac{b - a}{6} [f(a) + 4 f(m) + f(b)].}\n\nError. |E| \\le \\frac{(b - a)^5}{2880} \\max|f^{(4)}|. For f a polynomial of degree \\le 3, f^{(4)} = 0 and Simpson’s rule is exact — a one-degree bonus over what fitting a quadratic would suggest.\n\n\n\nExercise 09 · Lecture 4 — Integration · hard · gauss\nGaussian quadrature with n nodes integrates polynomials of degree \\le 2n - 1 exactly. Why “2n - 1” and not “n - 1” (as a Newton-Cotes rule with equispaced nodes would give)?\n\n\nShow solution\n\nNewton-Cotes answer. With n fixed equispaced nodes, the best you can do is fit a polynomial of degree n - 1 through them and integrate it. The resulting rule is exact on polynomials of degree \\le n - 1.\nGaussian answer. Gauss noticed: we have freedom to choose both the nodes x_i and the weights w_i. That’s 2n unknowns in total. Fitting a polynomial through n specified function values uses only the n weight-sum constraints; the node positions are an additional n degrees of freedom.\nCount. 2n parameters \\Rightarrow can satisfy 2n constraints \\Rightarrow exact on a function space of dimension 2n \\Rightarrow exact on polynomials up to degree 2n - 1.\nWhich nodes? The Gauss-Legendre nodes on [-1, 1] are the roots of the degree-n Legendre polynomial P_n. The weights are w_i = 2 / ((1 - x_i^2) [P_n'(x_i)]^2). Tabulated; most libraries ship them.\nWhy this is optimal. Among all n-node quadrature rules on [-1, 1], Gauss-Legendre achieves the maximum polynomial degree of exactness. You cannot do better than 2n - 1 with n function evaluations — this is proved by constructing the Legendre polynomial that’s zero at all n Gauss nodes and showing any higher-degree exactness would be a contradiction.\nPractical punchline. Gauss quadrature with n = 10 nodes gives ~20 digits of accuracy on smooth integrands — often enough that further refinement is a waste. scipy.integrate.quad uses adaptive Gauss-Kronrod rules which combine Gaussian exactness with on-the-fly error estimation.\n\n\n\nExercise 10 · Lecture 5 — ODEs · medium · stability\nFor the test equation y' = \\lambda y with \\lambda &lt; 0, the explicit Euler method is stable only when h |\\lambda| \\le 2. Derive this and explain its practical implication.\n\n\nShow solution\n\nExplicit Euler on y' = \\lambda y: \ny_{n+1} = y_n + h \\lambda y_n = (1 + h\\lambda) y_n = (1 + h\\lambda)^{n+1} y_0.\n\nExact solution decays: y(t) = y_0 e^{\\lambda t} \\to 0 as t \\to \\infty (since \\lambda &lt; 0).\nNumerical decay requires |1 + h\\lambda| \\le 1. For real \\lambda &lt; 0, this gives -2 \\le h\\lambda \\le 0, i.e., \n\\boxed{h \\le \\frac{2}{|\\lambda|}.}\n\nIf h &gt; 2/|\\lambda|, the numerical solution oscillates with growing amplitude even though the true solution decays — the method is unstable despite being consistent.\nPractical implication: stiffness. When the system has fast decay modes (large |\\lambda|), explicit Euler forces impossibly small steps. For stiff biochemistry / plasma physics / chemistry problems where |\\lambda| \\sim 10^8, you’d need h \\sim 10^{-8} — unusable.\nFix: implicit methods. Implicit Euler: \ny_{n+1} = y_n + h\\lambda y_{n+1} \\implies y_{n+1} = y_n / (1 - h\\lambda).\n For \\lambda &lt; 0, |1 - h\\lambda| &gt; 1 for all h &gt; 0, so |y_{n+1}/y_n| &lt; 1 for any h — unconditionally stable. Cost: each step requires solving an equation for y_{n+1} (trivial for linear ODEs; Newton iteration for nonlinear).\nRule. Explicit methods for non-stiff problems with h determined by accuracy. Implicit methods for stiff problems with h chosen for accuracy, free from stability constraints. Modern libraries (scipy.integrate.solve_ivp with BDF; Sundials) auto-switch between the two when a problem exhibits both regimes.\n\n\n\nExercise 11 · Lecture 5 — ODEs · medium · rk4\nClassical 4th-order Runge-Kutta (RK4) is the workhorse for non-stiff ODE integration. Write its update formula and explain why “4th order” means local error O(h^5) but global error O(h^4).\n\n\nShow solution\n\nRK4 update. For y' = f(t, y): \n\\begin{aligned}\nk_1 &= f(t_n, y_n) \\\\\nk_2 &= f(t_n + h/2, y_n + h k_1 / 2) \\\\\nk_3 &= f(t_n + h/2, y_n + h k_2 / 2) \\\\\nk_4 &= f(t_n + h, y_n + h k_3) \\\\\ny_{n+1} &= y_n + \\tfrac{h}{6}(k_1 + 2 k_2 + 2 k_3 + k_4).\n\\end{aligned}\n\nFour function evaluations per step, carefully weighted to match the Taylor expansion of y(t_n + h) through order 4.\nLocal error = O(h^5). By construction, y_{n+1} agrees with the exact y(t_n + h) through terms of order h^4. The leading error term is O(h^5).\nGlobal error = O(h^4). Over an interval [t_0, T] of fixed length T - t_0, you take N = (T - t_0)/h steps. Local errors accumulate (approximately additively, assuming bounded error amplification): \n\\text{global error} \\;\\approx\\; N \\cdot O(h^5) \\;=\\; \\frac{T - t_0}{h} \\cdot O(h^5) \\;=\\; O(h^4).\n One h is paid in trading local-for-global.\nWhy RK4 is standard. It hits the sweet spot: 4th-order accuracy with only 4 function evaluations; unlike higher-order Runge-Kutta rules, no Butcher tableau pathologies; no automatic step-size control needed for non-stiff problems with moderate tolerance. Modern scipy.integrate.solve_ivp(method='RK45') is a step-size-adaptive variant (Dormand-Prince) — RK4 under the hood plus a 5th-order embedded estimator for error control.\nWhen RK4 is wrong. Stiff problems (use BDF or Radau), highly oscillatory problems (symplectic integrators), problems with discontinuities or event detection (specialised adaptive methods).\n\n\n\nExercise 12 · Lab 1 — Root finding · medium · safeguards\nIn the root-finding lab, a naive Newton implementation fails on f(x) = x^3 - 2x + 2 starting from x_0 = 0. Why, and name three safeguards you’d add to a production solver.\n\n\nShow solution\n\nWhy it fails. f'(x) = 3x^2 - 2, so f'(0) = -2. Newton step from x_0 = 0: x_1 = 0 - f(0)/f'(0) = 0 - 2/(-2) = 1. At x_1 = 1: f(1) = 1, f'(1) = 1, so x_2 = 1 - 1/1 = 0. The iteration cycles between 0 and 1; no root approached.\nThe actual root of x^3 - 2x + 2 = 0 is near x \\approx -1.77. Newton from x_0 = 0 can never find it — the starting point is in the wrong basin.\nThree safeguards: 1. Line search / step damping. If the full Newton step increases |f|, back-track: try step (1/2), (1/4), \\ldots until |f(x_{new})| &lt; |f(x_{old})|. Breaks cycles because at least one scaled step must reduce |f| or the iteration terminates. 2. Bisection bracket fallback. Maintain a bracketing interval [a, b] with f(a) f(b) &lt; 0. Prefer Newton for speed, but fall back to bisection midpoint whenever the Newton step would leave the bracket or increase |f|. This is the Brent-style hybrid — always converges. 3. Maximum iteration count + divergence detection. Stop if |x_n - x_{n-1}| grows (actively diverging) or if n exceeds a budget. Report the failure explicitly rather than looping forever.\nBonus fourth safeguard. Finite-difference derivative fallback if f' is unavailable or returns zero. f'(x) \\approx (f(x + \\delta) - f(x - \\delta))/(2\\delta) with \\delta chosen \\sim \\sqrt{\\varepsilon} |x|.\nThe right tool. scipy.optimize.brentq combines bisection + inverse-quadratic interpolation; always converges on a bracketed root, no derivative needed. scipy.optimize.newton adds Newton with secant fallback and damping. Only roll your own for the lab — in production, use the library.\n\n\n\nReturn to the course home.",
+    "crumbs": [
+      "Overview",
+      "Exercises"
+    ]
+  },
+  {
+    "objectID": "lectures/03-interpolation.html",
+    "href": "lectures/03-interpolation.html",
+    "title": "3 · Interpolation and approximation",
+    "section": "",
+    "text": "WarningStatus\n\n\n\nDraft outline — full content to follow.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "3 · Interpolation and approximation"
+    ]
+  },
+  {
+    "objectID": "lectures/03-interpolation.html#two-different-problems-with-the-same-name",
+    "href": "lectures/03-interpolation.html#two-different-problems-with-the-same-name",
+    "title": "3 · Interpolation and approximation",
+    "section": "Two different problems with the same name",
+    "text": "Two different problems with the same name\n\nInterpolation: given (x_i, y_i), find a function g with g(x_i) = y_i exactly at every node. Nodes are sacred.\nApproximation: given (x_i, y_i) possibly noisy, find a function g close to the data in some average sense. Nodes are negotiable.\n\nChoose interpolation when nodes are exact (grid points of a PDE solver). Choose approximation when nodes have noise (measurements, observations).",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "3 · Interpolation and approximation"
+    ]
+  },
+  {
+    "objectID": "lectures/03-interpolation.html#polynomial-interpolation",
+    "href": "lectures/03-interpolation.html#polynomial-interpolation",
+    "title": "3 · Interpolation and approximation",
+    "section": "Polynomial interpolation",
+    "text": "Polynomial interpolation\nLagrange form: a unique polynomial of degree \\le n passes through n+1 nodes.\n\np(x) = \\sum_{i=0}^n y_i \\prod_{j \\ne i} \\frac{x - x_j}{x_i - x_j}.\n\nRunge’s phenomenon: for equally spaced nodes on a wide interval, high-degree polynomials oscillate wildly near the endpoints. Mitigation: use Chebyshev nodes (clustered near endpoints) or go to splines.\nimport numpy as np\nfrom scipy.interpolate import lagrange",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "3 · Interpolation and approximation"
+    ]
+  },
+  {
+    "objectID": "lectures/03-interpolation.html#splines",
+    "href": "lectures/03-interpolation.html#splines",
+    "title": "3 · Interpolation and approximation",
+    "section": "Splines",
+    "text": "Splines\nPiecewise polynomials with continuity constraints at the knots. Natural cubic spline: C^2 everywhere, no oscillation, excellent default for smooth data.\nfrom scipy.interpolate import CubicSpline\ncs = CubicSpline(x, y, bc_type=\"natural\")",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "3 · Interpolation and approximation"
+    ]
+  },
+  {
+    "objectID": "lectures/03-interpolation.html#least-squares-approximation",
+    "href": "lectures/03-interpolation.html#least-squares-approximation",
+    "title": "3 · Interpolation and approximation",
+    "section": "Least-squares approximation",
+    "text": "Least-squares approximation\nFor noisy data, minimise \\sum (p(x_i) - y_i)^2 over polynomials of degree \\le d. Closed-form via normal equations (Cholesky) or QR — see the Linear Algebra with Julia course, Lecture 4.\ncoefs = np.polyfit(x, y, deg=3)",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "3 · Interpolation and approximation"
+    ]
+  },
+  {
+    "objectID": "lectures/03-interpolation.html#which-method-when",
+    "href": "lectures/03-interpolation.html#which-method-when",
+    "title": "3 · Interpolation and approximation",
+    "section": "Which method, when",
+    "text": "Which method, when\n\n\n\nNodes\nData quality\nReach for\n\n\n\n\nEqually spaced, few\nExact\nLagrange polynomial\n\n\nAny spacing, many\nExact\nCubic spline\n\n\nAny spacing\nNoisy\nPolynomial LS or smoothing spline\n\n\nOscillatory function\nExact\nTrigonometric (FFT) or Chebyshev",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "3 · Interpolation and approximation"
+    ]
+  },
+  {
+    "objectID": "lectures/03-interpolation.html#next",
+    "href": "lectures/03-interpolation.html#next",
+    "title": "3 · Interpolation and approximation",
+    "section": "Next",
+    "text": "Next\n→ Lecture 4 · Numerical integration",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "3 · Interpolation and approximation"
+    ]
+  },
+  {
+    "objectID": "lectures/04-integration.html",
+    "href": "lectures/04-integration.html",
+    "title": "4 · Numerical integration",
+    "section": "",
+    "text": "WarningStatus\n\n\n\nDraft outline — full content to follow.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "4 · Numerical integration"
+    ]
+  },
+  {
+    "objectID": "lectures/04-integration.html#the-problem",
+    "href": "lectures/04-integration.html#the-problem",
+    "title": "4 · Numerical integration",
+    "section": "The problem",
+    "text": "The problem\nCompute \\int_a^b f(x) \\, dx when the antiderivative is unknown or inconvenient. Three families of methods, ordered by sophistication.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "4 · Numerical integration"
+    ]
+  },
+  {
+    "objectID": "lectures/04-integration.html#newtoncotes-closed-forms",
+    "href": "lectures/04-integration.html#newtoncotes-closed-forms",
+    "title": "4 · Numerical integration",
+    "section": "Newton–Cotes (closed forms)",
+    "text": "Newton–Cotes (closed forms)\nApproximate f by a polynomial through equally spaced nodes, integrate the polynomial exactly.\n\nTrapezoidal rule: error O(h^2) for smooth f.\nSimpson’s rule: error O(h^4). Free lunch over trapezoidal.\nSimpson’s 3/8 and higher: diminishing returns, numerical stability worse.\n\nfrom scipy.integrate import trapezoid, simpson",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "4 · Numerical integration"
+    ]
+  },
+  {
+    "objectID": "lectures/04-integration.html#gauss-quadrature",
+    "href": "lectures/04-integration.html#gauss-quadrature",
+    "title": "4 · Numerical integration",
+    "section": "Gauss quadrature",
+    "text": "Gauss quadrature\nChoose node positions as well as weights. For smooth integrands, n-point Gauss–Legendre is exact on polynomials of degree \\le 2n-1 — twice the degree of Newton–Cotes with n points.\nfrom scipy.integrate import fixed_quad   # Gauss-Legendre\nI, _ = fixed_quad(f, a, b, n=10)",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "4 · Numerical integration"
+    ]
+  },
+  {
+    "objectID": "lectures/04-integration.html#adaptive-quadrature",
+    "href": "lectures/04-integration.html#adaptive-quadrature",
+    "title": "4 · Numerical integration",
+    "section": "Adaptive quadrature",
+    "text": "Adaptive quadrature\nSplit the interval; estimate the error on each subinterval; refine where the error is largest. scipy.integrate.quad is Fortran QUADPACK — adaptive, robust, usually the right default.\nfrom scipy.integrate import quad\nI, err_est = quad(f, a, b)",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "4 · Numerical integration"
+    ]
+  },
+  {
+    "objectID": "lectures/04-integration.html#when-monte-carlo-wins",
+    "href": "lectures/04-integration.html#when-monte-carlo-wins",
+    "title": "4 · Numerical integration",
+    "section": "When Monte Carlo wins",
+    "text": "When Monte Carlo wins\n\nHigh dimension. Quadrature has error O(n^{-p/d}) in d dimensions; Monte Carlo has O(n^{-1/2}) regardless of d. For d \\gtrsim 5, MC is already competitive; for d \\gtrsim 10, MC dominates.\nDiscontinuous or badly behaved integrands. Adaptive quadrature can thrash; MC degrades gracefully.\nExpectation computations in ML (variational inference, RL returns): MC + importance sampling is the only game in town.\n\n# Simple Monte Carlo estimate of ∫_0^1 f(x) dx\nsamples = np.random.random(10_000)\nI_mc = np.mean(f(samples))",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "4 · Numerical integration"
+    ]
+  },
+  {
+    "objectID": "lectures/04-integration.html#next",
+    "href": "lectures/04-integration.html#next",
+    "title": "4 · Numerical integration",
+    "section": "Next",
+    "text": "Next\n→ Lecture 5 · Numerical ODEs",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "4 · Numerical integration"
+    ]
+  },
+  {
     "objectID": "lectures/01-errors-conditioning.html",
     "href": "lectures/01-errors-conditioning.html",
     "title": "1 · Error, conditioning, stability",
@@ -609,149 +784,6 @@
       "Overview",
       "Lectures",
       "1 · Error, conditioning, stability"
-    ]
-  },
-  {
-    "objectID": "about.html",
-    "href": "about.html",
-    "title": "About this course",
-    "section": "",
-    "text": "An upper-undergraduate / early-graduate course on numerical analysis, taught in Python and delivered open-access by AIRINA Labs.",
-    "crumbs": [
-      "Overview",
-      "About"
-    ]
-  },
-  {
-    "objectID": "about.html#scope-and-audience",
-    "href": "about.html#scope-and-audience",
-    "title": "About this course",
-    "section": "",
-    "text": "An upper-undergraduate / early-graduate course on numerical analysis, taught in Python and delivered open-access by AIRINA Labs.",
-    "crumbs": [
-      "Overview",
-      "About"
-    ]
-  },
-  {
-    "objectID": "about.html#prerequisites",
-    "href": "about.html#prerequisites",
-    "title": "About this course",
-    "section": "Prerequisites",
-    "text": "Prerequisites\n\n\n\n\n\n\n\nTopic\nLevel needed\n\n\n\n\nCalculus\nSingle variable + a little multivariable\n\n\nLinear algebra\nMatrices, systems Ax = b, eigenvalues\n\n\nPython\nnumpy / matplotlib fluency\n\n\nAnalysis\nHelpful (continuity, derivatives, Taylor) — not strictly required",
-    "crumbs": [
-      "Overview",
-      "About"
-    ]
-  },
-  {
-    "objectID": "about.html#software",
-    "href": "about.html#software",
-    "title": "About this course",
-    "section": "Software",
-    "text": "Software\n# Install Python 3.11+ and the stack\npip install numpy scipy matplotlib jupyter\n# Optional: pip install sympy for symbolic sanity checks\nA pinned requirements.txt will ship once labs stabilise.",
-    "crumbs": [
-      "Overview",
-      "About"
-    ]
-  },
-  {
-    "objectID": "about.html#licence",
-    "href": "about.html#licence",
-    "title": "About this course",
-    "section": "Licence",
-    "text": "Licence\n\nContent: CC BY 4.0\nCode: MIT",
-    "crumbs": [
-      "Overview",
-      "About"
-    ]
-  },
-  {
-    "objectID": "about.html#citation",
-    "href": "about.html#citation",
-    "title": "About this course",
-    "section": "Citation",
-    "text": "Citation\n@misc{airina2026napython,\n  title        = {Numerical Analysis with Python},\n  author       = {{AIRINA Labs}},\n  year         = {2026},\n  howpublished = {\\url{https://airina-labs.github.io/numerical-analysis-python/}},\n  note         = {Open-access course site}\n}",
-    "crumbs": [
-      "Overview",
-      "About"
-    ]
-  },
-  {
-    "objectID": "about.html#related",
-    "href": "about.html#related",
-    "title": "About this course",
-    "section": "Related",
-    "text": "Related\n\nFull catalogue · Linear Algebra with Julia · ML · MLOps · TDA\nNumerical Analysis PDF notes (FR + EN) — self-contained textbook companion",
-    "crumbs": [
-      "Overview",
-      "About"
-    ]
-  },
-  {
-    "objectID": "resources.html",
-    "href": "resources.html",
-    "title": "Resources",
-    "section": "",
-    "text": "Burden, Faires, Burden, Numerical Analysis. The workhorse undergraduate text; full proofs and plenty of worked examples.\nTrefethen, Bau, Numerical Linear Algebra. The reference for conditioning, stability, and matrix methods. Free preview: https://people.maths.ox.ac.uk/trefethen/text.html.\nHeath, Scientific Computing: An Introductory Survey. Broad, readable, excellent for self-study.\nNocedal, Wright, Numerical Optimization. Companion for the optimisation half of applied numerics.",
-    "crumbs": [
-      "Overview",
-      "Resources"
-    ]
-  },
-  {
-    "objectID": "resources.html#canonical-textbooks",
-    "href": "resources.html#canonical-textbooks",
-    "title": "Resources",
-    "section": "",
-    "text": "Burden, Faires, Burden, Numerical Analysis. The workhorse undergraduate text; full proofs and plenty of worked examples.\nTrefethen, Bau, Numerical Linear Algebra. The reference for conditioning, stability, and matrix methods. Free preview: https://people.maths.ox.ac.uk/trefethen/text.html.\nHeath, Scientific Computing: An Introductory Survey. Broad, readable, excellent for self-study.\nNocedal, Wright, Numerical Optimization. Companion for the optimisation half of applied numerics.",
-    "crumbs": [
-      "Overview",
-      "Resources"
-    ]
-  },
-  {
-    "objectID": "resources.html#python-stack",
-    "href": "resources.html#python-stack",
-    "title": "Resources",
-    "section": "Python stack",
-    "text": "Python stack\n\n\n\nPackage\nRole\n\n\n\n\nnumpy\nArrays, basic linear algebra\n\n\nscipy.optimize\nRoot finding, minimisation\n\n\nscipy.integrate\nQuadrature, ODEs\n\n\nscipy.interpolate\nSplines, Lagrange, barycentric\n\n\nscipy.linalg\nAdvanced linear algebra (LAPACK bindings)\n\n\nscipy.sparse\nSparse matrices + solvers\n\n\nmatplotlib\nPlotting (convergence curves, solution trajectories)\n\n\nsympy\nSymbolic sanity checks of numerical results\n\n\nnumba / jax\nWhen pure NumPy is too slow",
-    "crumbs": [
-      "Overview",
-      "Resources"
-    ]
-  },
-  {
-    "objectID": "resources.html#related-airina-courses",
-    "href": "resources.html#related-airina-courses",
-    "title": "Resources",
-    "section": "Related AIRINA courses",
-    "text": "Related AIRINA courses\n\nLinear Algebra with Julia — the decomposition machinery under direct solvers\nMachine Learning — where numerical optimisation shows up in anger (SGD, L-BFGS, Newton–CG)\nTDA — persistent-homology computation is numerically subtle\nEDO · EDP — the maths of what we’re approximating",
-    "crumbs": [
-      "Overview",
-      "Resources"
-    ]
-  },
-  {
-    "objectID": "resources.html#datasets-and-problems-to-practise-on",
-    "href": "resources.html#datasets-and-problems-to-practise-on",
-    "title": "Resources",
-    "section": "Datasets and problems to practise on",
-    "text": "Datasets and problems to practise on\n\nSmooth root-finding: polynomials of your own construction — vary multiplicity, see Newton break.\nStiff ODE: the Van der Pol oscillator at high \\mu. Compare RK45 vs BDF.\nQuadrature stress test: \\int_0^\\infty e^{-x^2} \\cos(10 x) \\, dx. Compare quad, fixed_quad, and Monte Carlo.\nInterpolation pathology: fit degree-20 polynomial to f(x) = \\tfrac{1}{1 + 25 x^2} on [-1, 1] with equally spaced nodes. Observe Runge’s phenomenon. Switch to Chebyshev nodes.",
-    "crumbs": [
-      "Overview",
-      "Resources"
-    ]
-  },
-  {
-    "objectID": "resources.html#suggested-exercise-sequence",
-    "href": "resources.html#suggested-exercise-sequence",
-    "title": "Resources",
-    "section": "Suggested exercise sequence",
-    "text": "Suggested exercise sequence\n\nReproduce Lab 1 on f(x) = \\cos(x) - x (a classical textbook root). Compare convergence rates.\nImplement adaptive Simpson from scratch; compare to scipy.integrate.quad on an oscillatory integrand.\nWrite a natural cubic spline solver by hand (tridiagonal system). Compare to CubicSpline.\nIntegrate the Lotka–Volterra ODE with explicit Euler and with RK4. Plot phase portraits; compare energy drift.",
-    "crumbs": [
-      "Overview",
-      "Resources"
     ]
   }
 ]
