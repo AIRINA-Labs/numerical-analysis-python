@@ -6,6 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="Quadrature from Newton–Cotes through Gauss–Legendre with derived error bounds, adaptive strategies behind scipy.integrate.quad, and the crossover where Monte Carlo beats product rules in high dimension.">
 
 <title>4 · Numerical integration – Numerical Analysis with Python — AIRINA Labs</title>
 <style>
@@ -535,11 +536,19 @@ window.Quarto = {
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#the-problem" id="toc-the-problem" class="nav-link active" data-scroll-target="#the-problem">The problem</a></li>
-  <li><a href="#newtoncotes-closed-forms" id="toc-newtoncotes-closed-forms" class="nav-link" data-scroll-target="#newtoncotes-closed-forms">Newton–Cotes (closed forms)</a></li>
-  <li><a href="#gauss-quadrature" id="toc-gauss-quadrature" class="nav-link" data-scroll-target="#gauss-quadrature">Gauss quadrature</a></li>
+  <li><a href="#what-youll-get-from-this-lecture" id="toc-what-youll-get-from-this-lecture" class="nav-link active" data-scroll-target="#what-youll-get-from-this-lecture">What you’ll get from this lecture</a></li>
+  <li><a href="#the-setup" id="toc-the-setup" class="nav-link" data-scroll-target="#the-setup">The setup</a></li>
+  <li><a href="#newtoncotes" id="toc-newtoncotes" class="nav-link" data-scroll-target="#newtoncotes">Newton–Cotes</a>
+  <ul class="collapse">
+  <li><a href="#trapezoidal-rule" id="toc-trapezoidal-rule" class="nav-link" data-scroll-target="#trapezoidal-rule">Trapezoidal rule</a></li>
+  <li><a href="#simpsons-rule" id="toc-simpsons-rule" class="nav-link" data-scroll-target="#simpsons-rule">Simpson’s rule</a></li>
+  </ul></li>
+  <li><a href="#gausslegendre-quadrature" id="toc-gausslegendre-quadrature" class="nav-link" data-scroll-target="#gausslegendre-quadrature">Gauss–Legendre quadrature</a></li>
   <li><a href="#adaptive-quadrature" id="toc-adaptive-quadrature" class="nav-link" data-scroll-target="#adaptive-quadrature">Adaptive quadrature</a></li>
-  <li><a href="#when-monte-carlo-wins" id="toc-when-monte-carlo-wins" class="nav-link" data-scroll-target="#when-monte-carlo-wins">When Monte Carlo wins</a></li>
+  <li><a href="#multi-dimensional-integration" id="toc-multi-dimensional-integration" class="nav-link" data-scroll-target="#multi-dimensional-integration">Multi-dimensional integration</a></li>
+  <li><a href="#pitfalls" id="toc-pitfalls" class="nav-link" data-scroll-target="#pitfalls">Pitfalls</a></li>
+  <li><a href="#which-method-when" id="toc-which-method-when" class="nav-link" data-scroll-target="#which-method-when">Which method, when</a></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
   <li><a href="#next" id="toc-next" class="nav-link" data-scroll-target="#next">Next</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/AIRINA-Labs/numerical-analysis-python/edit/main/lectures/04-integration.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/AIRINA-Labs/numerical-analysis-python/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
@@ -551,9 +560,14 @@ window.Quarto = {
 <header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../lectures/01-errors-conditioning.html">Lectures</a></li><li class="breadcrumb-item"><a href="../lectures/04-integration.html">4 · Numerical integration</a></li></ol></nav>
 <div class="quarto-title">
 <div class="quarto-title-block"><div><h1 class="title">4 · Numerical integration</h1><button type="button" class="btn code-tools-button" id="quarto-code-tools-source"><i class="bi"></i> Code</button></div></div>
-<p class="subtitle lead">Quadrature rules, adaptive strategies, and when Monte Carlo wins</p>
+<p class="subtitle lead">Trapezoidal, Simpson, Gauss–Legendre, adaptive quadrature — and when Monte Carlo wins</p>
 </div>
 
+<div>
+  <div class="description">
+    Quadrature from Newton–Cotes through Gauss–Legendre with derived error bounds, adaptive strategies behind scipy.integrate.quad, and the crossover where Monte Carlo beats product rules in high dimension.
+  </div>
+</div>
 
 
 <div class="quarto-title-meta">
@@ -568,59 +582,234 @@ window.Quarto = {
 </header>
 
 
-<div class="callout callout-style-default callout-warning callout-titled">
-<div class="callout-header d-flex align-content-center">
-<div class="callout-icon-container">
-<i class="callout-icon"></i>
-</div>
-<div class="callout-title-container flex-fill">
-<span class="screen-reader-only">Warning</span>Status
-</div>
-</div>
-<div class="callout-body-container callout-body">
-<p>Draft outline — full content to follow.</p>
-</div>
-</div>
-<section id="the-problem" class="level2">
-<h2 class="anchored" data-anchor-id="the-problem">The problem</h2>
-<p>Compute <span class="math inline">\int_a^b f(x) \, dx</span> when the antiderivative is unknown or inconvenient. Three families of methods, ordered by sophistication.</p>
-</section>
-<section id="newtoncotes-closed-forms" class="level2">
-<h2 class="anchored" data-anchor-id="newtoncotes-closed-forms">Newton–Cotes (closed forms)</h2>
-<p>Approximate <span class="math inline">f</span> by a polynomial through equally spaced nodes, integrate the polynomial exactly.</p>
+<section id="what-youll-get-from-this-lecture" class="level2">
+<h2 class="anchored" data-anchor-id="what-youll-get-from-this-lecture">What you’ll get from this lecture</h2>
+<p>By the end of this page you’ll be able to:</p>
 <ul>
-<li><strong>Trapezoidal rule</strong>: error <span class="math inline">O(h^2)</span> for smooth <span class="math inline">f</span>.</li>
-<li><strong>Simpson’s rule</strong>: error <span class="math inline">O(h^4)</span>. Free lunch over trapezoidal.</li>
-<li><strong>Simpson’s 3/8 and higher</strong>: diminishing returns, numerical stability worse.</li>
+<li>Derive the composite trapezoidal and Simpson error bounds from the interpolation error of <a href="../lectures/03-interpolation.html">Lecture 3</a> and pick a step size <span class="math inline">h</span> to meet a target tolerance.</li>
+<li>State why <span class="math inline">n</span>-point Gauss–Legendre is exact on polynomials of degree <span class="math inline">\le 2n - 1</span> and locate the nodes as roots of Legendre polynomials.</li>
+<li>Use <code>scipy.integrate.quad</code> as the default and know what it does under the hood (adaptive Gauss–Kronrod).</li>
+<li>Recognise the crossover in dimension <span class="math inline">d</span> where tensor-product quadrature loses to Monte Carlo and act accordingly.</li>
 </ul>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.integrate <span class="im">import</span> trapezoid, simpson</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </section>
-<section id="gauss-quadrature" class="level2">
-<h2 class="anchored" data-anchor-id="gauss-quadrature">Gauss quadrature</h2>
-<p>Choose node <em>positions</em> as well as weights. For smooth integrands, <span class="math inline">n</span>-point Gauss–Legendre is exact on polynomials of degree <span class="math inline">\le 2n-1</span> — twice the degree of Newton–Cotes with <span class="math inline">n</span> points.</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.integrate <span class="im">import</span> fixed_quad   <span class="co"># Gauss-Legendre</span></span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>I, _ <span class="op">=</span> fixed_quad(f, a, b, n<span class="op">=</span><span class="dv">10</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<section id="the-setup" class="level2">
+<h2 class="anchored" data-anchor-id="the-setup">The setup</h2>
+<p>We want to compute <span class="math display">
+I(f) = \int_a^b f(x)\, dx
+</span> when the antiderivative is unknown or inconvenient. Every quadrature rule we will see is a linear functional <span class="math display">
+Q_n(f) = \sum_{k=0}^{n} w_k f(x_k),
+</span> specified by nodes <span class="math inline">x_k \in [a, b]</span> and weights <span class="math inline">w_k</span>. Three families: Newton–Cotes (equispaced nodes, interpolate and integrate), Gauss quadrature (choose nodes to maximise exactness), adaptive strategies (refine where the error is).</p>
+</section>
+<section id="newtoncotes" class="level2">
+<h2 class="anchored" data-anchor-id="newtoncotes">Newton–Cotes</h2>
+<p>Fix <span class="math inline">n + 1</span> equispaced nodes <span class="math inline">x_k = a + k h</span> with <span class="math inline">h = (b-a)/n</span>. Interpolate <span class="math inline">f</span> at these nodes by a polynomial <span class="math inline">p_n</span> of degree <span class="math inline">\le n</span> and set <span class="math inline">Q_n(f) = \int_a^b p_n(x)\, dx</span>. The weights are <span class="math display">
+w_k = \int_a^b \ell_k(x)\, dx,
+</span> where <span class="math inline">\ell_k</span> is the <span class="math inline">k</span>-th Lagrange cardinal polynomial. By construction <span class="math inline">Q_n</span> is exact on polynomials of degree <span class="math inline">\le n</span>.</p>
+<section id="trapezoidal-rule" class="level3">
+<h3 class="anchored" data-anchor-id="trapezoidal-rule">Trapezoidal rule</h3>
+<p>Take <span class="math inline">n = 1</span>: linear interpolation on <span class="math inline">[a, b]</span> gives <span class="math display">
+Q_1(f) = \frac{b - a}{2}\bigl(f(a) + f(b)\bigr).
+</span> Over a single interval this is poor. The <strong>composite trapezoidal rule</strong> on <span class="math inline">n</span> subintervals of width <span class="math inline">h = (b-a)/n</span> is <span class="math display">
+T_n(f) = h \left( \tfrac{1}{2} f(x_0) + f(x_1) + \cdots + f(x_{n-1}) + \tfrac{1}{2} f(x_n) \right).
+</span></p>
+<p><strong>Error bound.</strong> Assume <span class="math inline">f \in C^2([a, b])</span>. On a single subinterval <span class="math inline">[x_i, x_{i+1}]</span>, the interpolation error formula from <a href="../lectures/03-interpolation.html">Lecture 3</a> gives <span class="math display">
+f(x) - p_1(x) = \tfrac{1}{2} f''(\xi_i(x)) (x - x_i)(x - x_{i+1}).
+</span> Integrating over <span class="math inline">[x_i, x_{i+1}]</span> and using the mean-value theorem for integrals (the factor <span class="math inline">(x - x_i)(x - x_{i+1})</span> does not change sign), <span class="math display">
+\int_{x_i}^{x_{i+1}} f(x)\, dx - \tfrac{h}{2}(f(x_i) + f(x_{i+1})) = -\frac{h^3}{12} f''(\eta_i)
+</span> for some <span class="math inline">\eta_i \in (x_i, x_{i+1})</span>. Summing over all <span class="math inline">n</span> subintervals and using an intermediate-value argument, <span class="math display">
+\boxed{\quad I(f) - T_n(f) = -\frac{(b-a)\, h^2}{12}\, f''(\eta) \quad \implies \quad |I(f) - T_n(f)| \le \frac{(b-a)\, h^2}{12} \max_{[a,b]} |f''|. \quad}
+</span> Trapezoidal is <span class="math inline">O(h^2)</span> globally — first-order improvement from doubling <span class="math inline">n</span> halves the error twice.</p>
+</section>
+<section id="simpsons-rule" class="level3">
+<h3 class="anchored" data-anchor-id="simpsons-rule">Simpson’s rule</h3>
+<p>Take <span class="math inline">n = 2</span>: fit a quadratic through <span class="math inline">x_0, x_1, x_2 = a, (a+b)/2, b</span> and integrate. The weights work out to <span class="math display">
+S(f) = \frac{h}{3}\bigl(f(x_0) + 4 f(x_1) + f(x_2)\bigr), \qquad h = \tfrac{b-a}{2}.
+</span></p>
+<p>A pleasant accident: Simpson’s rule is <em>exact on cubics</em>, not just quadratics. The quadratic interpolant misses the cubic part of <span class="math inline">f</span>, but the error over <span class="math inline">[a, b]</span> is an integral of an odd function about the midpoint, and integrates to zero.</p>
+<p><strong>Composite Simpson</strong> on an even number <span class="math inline">n</span> of subintervals of width <span class="math inline">h</span>: <span class="math display">
+S_n(f) = \frac{h}{3}\!\left( f(x_0) + 4 \!\!\sum_{\text{odd } i} f(x_i) + 2 \!\!\sum_{\text{even } i \ne 0, n} f(x_i) + f(x_n) \right).
+</span></p>
+<p><strong>Error bound.</strong> Assume <span class="math inline">f \in C^4([a, b])</span>. The local (single pair of subintervals) error is <span class="math inline">-(h^5/90) f^{(4)}(\xi)</span>; summing gives the global bound <span class="math display">
+|I(f) - S_n(f)| \;\le\; \frac{(b - a)\, h^4}{180}\, \max_{[a, b]} |f^{(4)}|.
+</span> Simpson is <span class="math inline">O(h^4)</span> globally — doubling <span class="math inline">n</span> cuts the error by sixteen.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.integrate <span class="im">import</span> quad</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> composite_trap(f, a, b, n):</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> np.linspace(a, b, n <span class="op">+</span> <span class="dv">1</span>)</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    h <span class="op">=</span> (b <span class="op">-</span> a) <span class="op">/</span> n</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    y <span class="op">=</span> f(x)</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> h <span class="op">*</span> (<span class="fl">0.5</span> <span class="op">*</span> y[<span class="dv">0</span>] <span class="op">+</span> y[<span class="dv">1</span>:<span class="op">-</span><span class="dv">1</span>].<span class="bu">sum</span>() <span class="op">+</span> <span class="fl">0.5</span> <span class="op">*</span> y[<span class="op">-</span><span class="dv">1</span>])</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> composite_simpson(f, a, b, n):</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> n <span class="op">%</span> <span class="dv">2</span> <span class="op">==</span> <span class="dv">0</span>, <span class="st">"Simpson's rule needs an even number of subintervals"</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> np.linspace(a, b, n <span class="op">+</span> <span class="dv">1</span>)</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    h <span class="op">=</span> (b <span class="op">-</span> a) <span class="op">/</span> n</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    y <span class="op">=</span> f(x)</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (h <span class="op">/</span> <span class="fl">3.0</span>) <span class="op">*</span> (y[<span class="dv">0</span>] <span class="op">+</span> y[<span class="op">-</span><span class="dv">1</span>] <span class="op">+</span> <span class="dv">4</span> <span class="op">*</span> y[<span class="dv">1</span>:<span class="op">-</span><span class="dv">1</span>:<span class="dv">2</span>].<span class="bu">sum</span>() <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> y[<span class="dv">2</span>:<span class="op">-</span><span class="dv">2</span>:<span class="dv">2</span>].<span class="bu">sum</span>())</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>f <span class="op">=</span> <span class="kw">lambda</span> x: np.exp(<span class="op">-</span>x <span class="op">**</span> <span class="dv">2</span>)</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>exact, _ <span class="op">=</span> quad(f, <span class="dv">0</span>, <span class="dv">1</span>)</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> n <span class="kw">in</span> [<span class="dv">4</span>, <span class="dv">8</span>, <span class="dv">16</span>, <span class="dv">32</span>, <span class="dv">64</span>]:</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"n=</span><span class="sc">{</span>n<span class="sc">:3d}</span><span class="ss">  trap err=</span><span class="sc">{</span><span class="bu">abs</span>(composite_trap(f, <span class="dv">0</span>, <span class="dv">1</span>, n) <span class="op">-</span> exact)<span class="sc">:.3e}</span><span class="ss">"</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"   simp err=</span><span class="sc">{</span><span class="bu">abs</span>(composite_simpson(f, <span class="dv">0</span>, <span class="dv">1</span>, n) <span class="op">-</span> exact)<span class="sc">:.3e}</span><span class="ss">"</span>)</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a><span class="co"># n=  4  trap err=3.840e-03   simp err=3.125e-05</span></span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a><span class="co"># n=  8  trap err=9.585e-04   simp err=1.988e-06</span></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a><span class="co"># ...</span></span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a><span class="co"># n= 64  trap err=1.497e-05   simp err=4.872e-10</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Trapezoidal halves the error at each doubling (factor 4 per doubling since error is <span class="math inline">O(h^2)</span> and <span class="math inline">h</span> halves — hence factor 4); Simpson drops by 16. The observed ratios match.</p>
+<p><strong>Higher-order Newton–Cotes.</strong> Simpson’s 3/8, Boole’s, and beyond exist but are rarely used. For <span class="math inline">n \ge 8</span> some weights go negative, breaking catastrophic-cancellation safety (Isaacson &amp; Keller, 1966). The right levers are adaptive refinement and Gauss nodes.</p>
+</section>
+</section>
+<section id="gausslegendre-quadrature" class="level2">
+<h2 class="anchored" data-anchor-id="gausslegendre-quadrature">Gauss–Legendre quadrature</h2>
+<p>Newton–Cotes fixes the nodes and solves for the weights. Gauss quadrature uses the extra freedom to choose both.</p>
+<p><strong>The idea.</strong> With <span class="math inline">n</span> nodes and <span class="math inline">n</span> weights we have <span class="math inline">2n</span> parameters. Impose exactness on <span class="math inline">1, x, x^2, \ldots, x^{2n-1}</span> — a system of <span class="math inline">2n</span> equations. If a consistent choice exists, the rule is exact on polynomials of degree <span class="math inline">\le 2n - 1</span> — double what Newton–Cotes gets with the same number of evaluations.</p>
+<p><strong>Theorem (Gauss).</strong> For each <span class="math inline">n \ge 1</span> there is a unique set of nodes <span class="math inline">x_1, \ldots, x_n \in (-1, 1)</span> and positive weights <span class="math inline">w_1, \ldots, w_n</span> such that <span class="math display">
+\int_{-1}^{1} p(x)\, dx = \sum_{k=1}^n w_k p(x_k) \qquad \forall p \in \mathcal{P}_{2n-1}.
+</span> The nodes are the roots of the <strong>Legendre polynomial</strong> <span class="math inline">P_n</span> (the degree-<span class="math inline">n</span> orthogonal polynomial on <span class="math inline">[-1, 1]</span> with respect to the uniform weight), and the weights are <span class="math display">
+w_k = \frac{2}{(1 - x_k^2) [P_n'(x_k)]^2}.
+</span></p>
+<p><strong>Proof idea.</strong> Given <span class="math inline">p \in \mathcal{P}_{2n-1}</span>, divide by <span class="math inline">P_n</span>: <span class="math inline">p = P_n q + r</span> with <span class="math inline">\deg q, \deg r \le n - 1</span>. Then <span class="math inline">\int p = \int r</span> because <span class="math inline">P_n \perp \mathcal{P}_{n-1}</span>. The quadrature is chosen exact on <span class="math inline">\mathcal{P}_{n-1}</span>, so <span class="math inline">\sum_k w_k r(x_k) = \int r</span>. And <span class="math inline">\sum_k w_k P_n(x_k) q(x_k) = 0</span> since <span class="math inline">P_n</span> vanishes at the nodes. Hence <span class="math inline">\sum_k w_k p(x_k) = \int p</span>. <span class="math inline">\blacksquare</span></p>
+<p><strong>Error bound.</strong> For <span class="math inline">f \in C^{2n}([-1, 1])</span> (Davis &amp; Rabinowitz, <em>Methods of Numerical Integration</em>, 1984), <span class="math display">
+\int_{-1}^1 f(x)\, dx - \sum_{k=1}^n w_k f(x_k) \;=\; \frac{2^{2n+1}(n!)^4}{(2n+1)[(2n)!]^3}\, f^{(2n)}(\xi).
+</span> For analytic <span class="math inline">f</span> this decays faster than any polynomial rate in <span class="math inline">n</span> — convergence is geometric in the number of nodes.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.integrate <span class="im">import</span> fixed_quad</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>f <span class="op">=</span> <span class="kw">lambda</span> x: np.exp(<span class="op">-</span>x <span class="op">**</span> <span class="dv">2</span>)</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> n <span class="kw">in</span> [<span class="dv">3</span>, <span class="dv">5</span>, <span class="dv">8</span>, <span class="dv">12</span>]:</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    I, _ <span class="op">=</span> fixed_quad(f, <span class="fl">0.0</span>, <span class="fl">1.0</span>, n<span class="op">=</span>n)</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"Gauss-Legendre n=</span><span class="sc">{</span>n<span class="sc">:2d}</span><span class="ss">: I=</span><span class="sc">{</span>I<span class="sc">:.14f}</span><span class="ss">"</span>)</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="co"># Gauss-Legendre n= 8: matches scipy.quad to ~14 digits</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>SciPy exposes the raw rule via <code>scipy.integrate.fixed_quad</code> (fixed number of nodes) or the nodes and weights themselves via <code>numpy.polynomial.legendre.leggauss</code>. Shifting to a general interval <span class="math inline">[a, b]</span> uses <span class="math inline">x = \tfrac{a+b}{2} + \tfrac{b-a}{2}\, \tilde x</span>, with weights multiplied by <span class="math inline">\tfrac{b-a}{2}</span>.</p>
 </section>
 <section id="adaptive-quadrature" class="level2">
 <h2 class="anchored" data-anchor-id="adaptive-quadrature">Adaptive quadrature</h2>
-<p>Split the interval; estimate the error on each subinterval; refine where the error is largest. <code>scipy.integrate.quad</code> is Fortran QUADPACK — adaptive, robust, usually the right default.</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.integrate <span class="im">import</span> quad</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>I, err_est <span class="op">=</span> quad(f, a, b)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>For a function that is smooth in some regions and spiky in others, a fixed step size is wasteful: the hard region sets <span class="math inline">h</span>, and most of the evaluations go to oversampling the easy regions.</p>
+<p><strong>Adaptive refinement.</strong> Split <span class="math inline">[a, b]</span> into subintervals. On each subinterval, compute two quadrature estimates — a cheap one and a more accurate one — and use their difference as a local error estimator. If the estimated error exceeds a fraction of the tolerance, bisect that subinterval and recurse. Otherwise, accept.</p>
+<p><code>scipy.integrate.quad</code> wraps the Fortran library <strong>QUADPACK</strong> (Piessens et al., 1983). It uses the <strong>Gauss–Kronrod rule</strong>: an <span class="math inline">n</span>-point Gauss rule plus <span class="math inline">n + 1</span> interleaved nodes that extend it to a <span class="math inline">(2n+1)</span>-point rule exact on polynomials of degree <span class="math inline">\le 3n + 1</span>. Both estimates use the same evaluations — the interleaved nodes are chosen so the Gauss and Kronrod formulas share <span class="math inline">n</span> function values. The Gauss–Kronrod pair gives a quadrature result and a credible error estimate in one evaluation stroke.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.integrate <span class="im">import</span> quad</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="co"># A benign smooth integrand</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>I, err <span class="op">=</span> quad(<span class="kw">lambda</span> x: np.exp(<span class="op">-</span>x <span class="op">**</span> <span class="dv">2</span>), <span class="dv">0</span>, <span class="dv">1</span>)</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"I = </span><span class="sc">{</span>I<span class="sc">:.12f}</span><span class="ss">   reported err = </span><span class="sc">{</span>err<span class="sc">:.3e}</span><span class="ss">"</span>)</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="co"># I = 0.746824132812   reported err ≈ 8e-15</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="co"># An oscillatory integrand — adaptive refinement finds the hard region</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>I, err <span class="op">=</span> quad(<span class="kw">lambda</span> x: np.sin(<span class="dv">100</span> <span class="op">*</span> x) <span class="op">/</span> x, <span class="fl">0.01</span>, <span class="dv">1</span>)</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"oscillatory: I = </span><span class="sc">{</span>I<span class="sc">:.6f}</span><span class="ss">   err = </span><span class="sc">{</span>err<span class="sc">:.3e}</span><span class="ss">"</span>)</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="co"># A singularity at an endpoint — quad handles with the 'points' hint or a change of variable</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="co"># For 1/sqrt(x) on (0, 1]:</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>I, err <span class="op">=</span> quad(<span class="kw">lambda</span> x: <span class="dv">1</span> <span class="op">/</span> np.sqrt(x), <span class="dv">0</span>, <span class="dv">1</span>)</span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"1/sqrt(x) on (0,1]: I = </span><span class="sc">{</span>I<span class="sc">:.6f}</span><span class="ss"> (exact = 2)   err = </span><span class="sc">{</span>err<span class="sc">:.3e}</span><span class="ss">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>When quad is wrong.</strong> QUADPACK assumes smoothness within each subinterval. For known singularities, pass their locations via <code>points=[...]</code>. For oscillatory integrands with a known frequency, use <code>weight='sin'</code> / <code>'cos'</code>. For non-finite integrands, reparametrise first.</p>
 </section>
-<section id="when-monte-carlo-wins" class="level2">
-<h2 class="anchored" data-anchor-id="when-monte-carlo-wins">When Monte Carlo wins</h2>
+<section id="multi-dimensional-integration" class="level2">
+<h2 class="anchored" data-anchor-id="multi-dimensional-integration">Multi-dimensional integration</h2>
+<p>A <strong>tensor-product</strong> rule combines a 1-D Gauss rule in each coordinate: <span class="math inline">n^d</span> nodes on a <span class="math inline">d</span>-dimensional grid. For a smooth <span class="math inline">f</span> the error in terms of total evaluations <span class="math inline">N = n^d</span> is <span class="math inline">O(N^{-p/d})</span> — the exponent degrades linearly in <span class="math inline">d</span>. For <span class="math inline">p = 2</span> (trapezoidal) and <span class="math inline">d = 10</span>, that’s <span class="math inline">O(N^{-1/5})</span>: barely any convergence.</p>
+<p><strong>Monte Carlo.</strong> Draw <span class="math inline">N</span> i.i.d. <span class="math inline">X_i \sim \text{Uniform}([a, b]^d)</span>. The unbiased estimator <span class="math display">
+\hat I_N = \frac{\prod_j (b_j - a_j)}{N} \sum_{i=1}^N f(X_i), \qquad \mathrm{SE}(\hat I_N) = \frac{\sigma(f)}{\sqrt{N}} \prod_j (b_j - a_j)
+</span> converges at <span class="math inline">O(N^{-1/2})</span> regardless of <span class="math inline">d</span> — controlled only by <span class="math inline">\sigma(f) = \mathrm{Var}(f(X))^{1/2}</span>.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">42</span>)</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> mc_integrate(f, a, b, N):</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    a, b <span class="op">=</span> np.atleast_1d(a), np.atleast_1d(b)</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> rng.uniform(a, b, size<span class="op">=</span>(N, a.size))</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    vol <span class="op">=</span> np.prod(b <span class="op">-</span> a)</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    vals <span class="op">=</span> np.apply_along_axis(f, <span class="dv">1</span>, X)</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> vol <span class="op">*</span> vals.mean(), vol <span class="op">*</span> vals.std(ddof<span class="op">=</span><span class="dv">1</span>) <span class="op">/</span> np.sqrt(N)</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>f <span class="op">=</span> <span class="kw">lambda</span> x: np.exp(<span class="op">-</span><span class="fl">0.5</span> <span class="op">*</span> (x <span class="op">**</span> <span class="dv">2</span>).<span class="bu">sum</span>())        <span class="co"># 10-D Gaussian-like</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>I, se <span class="op">=</span> mc_integrate(f, [<span class="dv">0</span>]<span class="op">*</span><span class="dv">10</span>, [<span class="dv">1</span>]<span class="op">*</span><span class="dv">10</span>, N<span class="op">=</span><span class="dv">100_000</span>)</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"MC 10-D: I = </span><span class="sc">{</span>I<span class="sc">:.6f}</span><span class="ss"> ± </span><span class="sc">{</span>se<span class="sc">:.6f}</span><span class="ss">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>Crossover.</strong> Tensor Simpson wins at <span class="math inline">d \le 3</span>, is competitive at <span class="math inline">d = 4</span>, and loses badly for <span class="math inline">d \ge 6</span>. Monte Carlo with variance reduction (importance sampling, control variates, stratified sampling) dominates for <span class="math inline">d \gtrsim 5</span>. <strong>Quasi–Monte Carlo</strong> (Sobol’, Halton — <code>scipy.stats.qmc</code>) gives <span class="math inline">O((\log N)^d / N)</span> for smooth integrands of bounded variation, intermediate between MC and tensor-product rules.</p>
+</section>
+<section id="pitfalls" class="level2">
+<h2 class="anchored" data-anchor-id="pitfalls">Pitfalls</h2>
+<ol type="1">
+<li><strong>Over-integrating.</strong> <code>scipy.integrate.quad</code> typically needs 20–50 evaluations for 13-digit accuracy on a well-behaved integrand. Spending <span class="math inline">n = 10^4</span> Simpson evaluations “to be safe” wastes time and adds round-off noise.</li>
+<li><strong>Endpoint singularities.</strong> Trapezoidal and Simpson assume finite derivatives up to the relevant order. For <span class="math inline">f(x) = x^{-1/2}</span> the integral exists but the rules don’t converge at the advertised rate. Reparametrise (<span class="math inline">x = u^2</span> here) or pass <code>points=[...]</code> to <code>quad</code>.</li>
+<li><strong>Oscillatory integrands.</strong> Equispaced rules on <span class="math inline">\int \sin(\omega x) g(x)\, dx</span> with large <span class="math inline">\omega</span> need <span class="math inline">h \ll 1/\omega</span>. Use <code>quad(..., weight='sin', wvar=omega)</code> or Filon’s method.</li>
+<li><strong>Infinite intervals.</strong> <code>quad</code> accepts <code>b=np.inf</code>; truncating by hand loses the tail.</li>
+<li><strong>Method mismatch.</strong> Composite Simpson on a function with a jump converges at <span class="math inline">O(h)</span>, not <span class="math inline">O(h^4)</span>. The derivation assumes <span class="math inline">C^4</span>; Simpson doesn’t verify. Check smoothness.</li>
+</ol>
+</section>
+<section id="which-method-when" class="level2">
+<h2 class="anchored" data-anchor-id="which-method-when">Which method, when</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Integrand</th>
+<th>Dimension</th>
+<th>Reach for</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Smooth, finite interval</td>
+<td>1</td>
+<td><code>scipy.integrate.quad</code></td>
+</tr>
+<tr class="even">
+<td>Smooth, known period / parity</td>
+<td>1</td>
+<td>Gauss–Legendre at <span class="math inline">n \sim 10</span>–<span class="math inline">20</span></td>
+</tr>
+<tr class="odd">
+<td>Smooth, tabulated <span class="math inline">(x_i, y_i)</span></td>
+<td>1</td>
+<td><code>scipy.integrate.simpson</code> or <code>trapezoid</code></td>
+</tr>
+<tr class="even">
+<td>Oscillatory</td>
+<td>1</td>
+<td><code>quad(..., weight='sin'/'cos')</code></td>
+</tr>
+<tr class="odd">
+<td>Singular endpoint</td>
+<td>1</td>
+<td>Reparametrise, then <code>quad</code></td>
+</tr>
+<tr class="even">
+<td>Smooth</td>
+<td>2–4</td>
+<td>Tensor-product Gauss–Legendre, or <code>scipy.integrate.dblquad</code> / <code>tplquad</code></td>
+</tr>
+<tr class="odd">
+<td>Smooth</td>
+<td><span class="math inline">\ge 5</span></td>
+<td>Monte Carlo + importance sampling, or Quasi-MC</td>
+</tr>
+<tr class="even">
+<td>Expectation in a model</td>
+<td>any</td>
+<td>Monte Carlo (potentially with control variates or MCMC)</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="references" class="level2">
+<h2 class="anchored" data-anchor-id="references">References</h2>
 <ul>
-<li><strong>High dimension.</strong> Quadrature has error <span class="math inline">O(n^{-p/d})</span> in <span class="math inline">d</span> dimensions; Monte Carlo has <span class="math inline">O(n^{-1/2})</span> regardless of <span class="math inline">d</span>. For <span class="math inline">d \gtrsim 5</span>, MC is already competitive; for <span class="math inline">d \gtrsim 10</span>, MC dominates.</li>
-<li><strong>Discontinuous or badly behaved integrands.</strong> Adaptive quadrature can thrash; MC degrades gracefully.</li>
-<li><strong>Expectation computations in ML</strong> (variational inference, RL returns): MC + importance sampling is the only game in town.</li>
+<li><strong>Davis, Philip J. &amp; Philip Rabinowitz.</strong> <em>Methods of Numerical Integration</em>, 2nd ed.&nbsp;Academic Press, 1984; reissued Dover, 2007. The classical reference for quadrature in one and several dimensions.</li>
+<li><strong>Piessens, Robert, Elise de Doncker-Kapenga, Christoph W. Überhuber &amp; David K. Kahaner.</strong> <em>QUADPACK: A Subroutine Package for Automatic Integration</em>. Springer, 1983. The algorithms behind <code>scipy.integrate.quad</code>.</li>
+<li><strong>Trefethen, Lloyd N.</strong> <em>Approximation Theory and Approximation Practice</em>, extended edition. SIAM, 2019. Chapter 19 on Clenshaw–Curtis and Gauss quadrature; convergence pictures in terms of analyticity.</li>
+<li><strong>Burden, Richard L. &amp; J. Douglas Faires.</strong> <em>Numerical Analysis</em>. Cengage, 10th ed.&nbsp;2016. Chapter 4 for Newton–Cotes, Gauss, and composite rules with error analyses.</li>
+<li><strong>Quarteroni, Alfio, Riccardo Sacco &amp; Fausto Saleri.</strong> <em>Numerical Mathematics</em>. Springer, 2nd ed.&nbsp;2007. Chapter 9 for a modern treatment including adaptive and multidimensional quadrature.</li>
+<li><strong>Caflisch, Russel E.</strong> “Monte Carlo and quasi-Monte Carlo methods.” <em>Acta Numerica</em>, 7:1–49, 1998. The canonical survey of MC and QMC convergence.</li>
+<li><strong>SciPy documentation.</strong> <code>scipy.integrate</code> reference: <a href="https://docs.scipy.org/doc/scipy/reference/integrate.html" class="uri">https://docs.scipy.org/doc/scipy/reference/integrate.html</a>.</li>
 </ul>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Simple Monte Carlo estimate of ∫_0^1 f(x) dx</span></span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>samples <span class="op">=</span> np.random.random(<span class="dv">10_000</span>)</span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>I_mc <span class="op">=</span> np.mean(f(samples))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </section>
 <section id="next" class="level2">
 <h2 class="anchored" data-anchor-id="next">Next</h2>
-<p>→ <a href="../lectures/05-odes.html">Lecture 5 · Numerical ODEs</a></p>
+<p>→ <a href="../lectures/05-odes.html">Lecture 5 · Numerical ODEs</a> — initial-value problems, where quadrature gives way to time-stepping and the stability picture takes over.</p>
 
 
 <!-- -->
@@ -1217,63 +1406,241 @@ window.Quarto = {
 </nav><div class="modal fade" id="quarto-embedded-source-code-modal" tabindex="-1" aria-labelledby="quarto-embedded-source-code-modal-label" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" id="quarto-embedded-source-code-modal-label">Source Code</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="">
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "4 · Numerical integration"</span></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="an">subtitle:</span><span class="co"> "Quadrature rules, adaptive strategies, and when Monte Carlo wins"</span></span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>::: {.callout-warning}</span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="fu">### Status</span></span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>Draft outline — full content to follow.</span>
-<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>:::</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="an">subtitle:</span><span class="co"> "Trapezoidal, Simpson, Gauss–Legendre, adaptive quadrature — and when Monte Carlo wins"</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="an">description:</span><span class="co"> "Quadrature from Newton–Cotes through Gauss–Legendre with derived error bounds, adaptive strategies behind scipy.integrate.quad, and the crossover where Monte Carlo beats product rules in high dimension."</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="fu">## What you'll get from this lecture</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>By the end of this page you'll be able to:</span>
 <span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="fu">## The problem</span></span>
-<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>Compute $\int_a^b f(x) \, dx$ when the antiderivative is unknown or inconvenient. Three families of methods, ordered by sophistication.</span>
-<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="fu">## Newton–Cotes (closed forms)</span></span>
-<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>Approximate $f$ by a polynomial through equally spaced nodes, integrate the polynomial exactly.</span>
-<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Trapezoidal rule**: error $O(h^2)$ for smooth $f$.</span>
-<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Simpson's rule**: error $O(h^4)$. Free lunch over trapezoidal.</span>
-<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Simpson's 3/8 and higher**: diminishing returns, numerical stability worse.</span>
-<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
-<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.integrate <span class="im">import</span> trapezoid, simpson</span>
-<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a><span class="fu">## Gauss quadrature</span></span>
-<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a>Choose node *positions* as well as weights. For smooth integrands, $n$-point Gauss–Legendre is exact on polynomials of degree $\le 2n-1$ — twice the degree of Newton–Cotes with $n$ points.</span>
-<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
-<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.integrate <span class="im">import</span> fixed_quad   <span class="co"># Gauss-Legendre</span></span>
-<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a>I, _ <span class="op">=</span> fixed_quad(f, a, b, n<span class="op">=</span><span class="dv">10</span>)</span>
-<span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Derive the composite trapezoidal and Simpson error bounds from the interpolation error of <span class="co">[</span><span class="ot">Lecture 3</span><span class="co">](03-interpolation.qmd)</span> and pick a step size $h$ to meet a target tolerance.</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>State why $n$-point Gauss–Legendre is exact on polynomials of degree $\le 2n - 1$ and locate the nodes as roots of Legendre polynomials.</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Use <span class="in">`scipy.integrate.quad`</span> as the default and know what it does under the hood (adaptive Gauss–Kronrod).</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Recognise the crossover in dimension $d$ where tensor-product quadrature loses to Monte Carlo and act accordingly.</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="fu">## The setup</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>We want to compute</span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>I(f) = \int_a^b f(x)\, dx</span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>when the antiderivative is unknown or inconvenient. Every quadrature rule we will see is a linear functional</span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a>Q_n(f) = \sum_{k=0}^{n} w_k f(x_k),</span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a>specified by nodes $x_k \in <span class="co">[</span><span class="ot">a, b</span><span class="co">]</span>$ and weights $w_k$. Three families: Newton–Cotes (equispaced nodes, interpolate and integrate), Gauss quadrature (choose nodes to maximise exactness), adaptive strategies (refine where the error is).</span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a><span class="fu">## Newton–Cotes</span></span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a>Fix $n + 1$ equispaced nodes $x_k = a + k h$ with $h = (b-a)/n$. Interpolate $f$ at these nodes by a polynomial $p_n$ of degree $\le n$ and set $Q_n(f) = \int_a^b p_n(x)\, dx$. The weights are</span>
+<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a>w_k = \int_a^b \ell_k(x)\, dx,</span>
+<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a>where $\ell_k$ is the $k$-th Lagrange cardinal polynomial. By construction $Q_n$ is exact on polynomials of degree $\le n$.</span>
 <span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-36"><a href="#cb5-36" aria-hidden="true" tabindex="-1"></a><span class="fu">## Adaptive quadrature</span></span>
+<span id="cb5-36"><a href="#cb5-36" aria-hidden="true" tabindex="-1"></a><span class="fu">### Trapezoidal rule</span></span>
 <span id="cb5-37"><a href="#cb5-37" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-38"><a href="#cb5-38" aria-hidden="true" tabindex="-1"></a>Split the interval; estimate the error on each subinterval; refine where the error is largest. <span class="in">`scipy.integrate.quad`</span> is Fortran QUADPACK — adaptive, robust, usually the right default.</span>
-<span id="cb5-39"><a href="#cb5-39" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-40"><a href="#cb5-40" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
-<span id="cb5-41"><a href="#cb5-41" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.integrate <span class="im">import</span> quad</span>
-<span id="cb5-42"><a href="#cb5-42" aria-hidden="true" tabindex="-1"></a>I, err_est <span class="op">=</span> quad(f, a, b)</span>
-<span id="cb5-43"><a href="#cb5-43" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb5-44"><a href="#cb5-44" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-45"><a href="#cb5-45" aria-hidden="true" tabindex="-1"></a><span class="fu">## When Monte Carlo wins</span></span>
+<span id="cb5-38"><a href="#cb5-38" aria-hidden="true" tabindex="-1"></a>Take $n = 1$: linear interpolation on $<span class="co">[</span><span class="ot">a, b</span><span class="co">]</span>$ gives</span>
+<span id="cb5-39"><a href="#cb5-39" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-40"><a href="#cb5-40" aria-hidden="true" tabindex="-1"></a>Q_1(f) = \frac{b - a}{2}\bigl(f(a) + f(b)\bigr).</span>
+<span id="cb5-41"><a href="#cb5-41" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-42"><a href="#cb5-42" aria-hidden="true" tabindex="-1"></a>Over a single interval this is poor. The **composite trapezoidal rule** on $n$ subintervals of width $h = (b-a)/n$ is</span>
+<span id="cb5-43"><a href="#cb5-43" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-44"><a href="#cb5-44" aria-hidden="true" tabindex="-1"></a>T_n(f) = h \left( \tfrac{1}{2} f(x_0) + f(x_1) + \cdots + f(x_{n-1}) + \tfrac{1}{2} f(x_n) \right).</span>
+<span id="cb5-45"><a href="#cb5-45" aria-hidden="true" tabindex="-1"></a>$$</span>
 <span id="cb5-46"><a href="#cb5-46" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-47"><a href="#cb5-47" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**High dimension.** Quadrature has error $O(n^{-p/d})$ in $d$ dimensions; Monte Carlo has $O(n^{-1/2})$ regardless of $d$. For $d \gtrsim 5$, MC is already competitive; for $d \gtrsim 10$, MC dominates.</span>
-<span id="cb5-48"><a href="#cb5-48" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Discontinuous or badly behaved integrands.** Adaptive quadrature can thrash; MC degrades gracefully.</span>
-<span id="cb5-49"><a href="#cb5-49" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Expectation computations in ML** (variational inference, RL returns): MC + importance sampling is the only game in town.</span>
-<span id="cb5-50"><a href="#cb5-50" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-51"><a href="#cb5-51" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
-<span id="cb5-52"><a href="#cb5-52" aria-hidden="true" tabindex="-1"></a><span class="co"># Simple Monte Carlo estimate of ∫_0^1 f(x) dx</span></span>
-<span id="cb5-53"><a href="#cb5-53" aria-hidden="true" tabindex="-1"></a>samples <span class="op">=</span> np.random.random(<span class="dv">10_000</span>)</span>
-<span id="cb5-54"><a href="#cb5-54" aria-hidden="true" tabindex="-1"></a>I_mc <span class="op">=</span> np.mean(f(samples))</span>
-<span id="cb5-55"><a href="#cb5-55" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb5-56"><a href="#cb5-56" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-57"><a href="#cb5-57" aria-hidden="true" tabindex="-1"></a><span class="fu">## Next</span></span>
-<span id="cb5-58"><a href="#cb5-58" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-59"><a href="#cb5-59" aria-hidden="true" tabindex="-1"></a>→ <span class="co">[</span><span class="ot">Lecture 5 · Numerical ODEs</span><span class="co">](05-odes.qmd)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
+<span id="cb5-47"><a href="#cb5-47" aria-hidden="true" tabindex="-1"></a>**Error bound.** Assume $f \in C^2(<span class="co">[</span><span class="ot">a, b</span><span class="co">]</span>)$. On a single subinterval $<span class="co">[</span><span class="ot">x_i, x_{i+1}</span><span class="co">]</span>$, the interpolation error formula from <span class="co">[</span><span class="ot">Lecture 3</span><span class="co">](03-interpolation.qmd)</span> gives</span>
+<span id="cb5-48"><a href="#cb5-48" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-49"><a href="#cb5-49" aria-hidden="true" tabindex="-1"></a>f(x) - p_1(x) = \tfrac{1}{2} f''(\xi_i(x)) (x - x_i)(x - x_{i+1}).</span>
+<span id="cb5-50"><a href="#cb5-50" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-51"><a href="#cb5-51" aria-hidden="true" tabindex="-1"></a>Integrating over $<span class="co">[</span><span class="ot">x_i, x_{i+1}</span><span class="co">]</span>$ and using the mean-value theorem for integrals (the factor $(x - x_i)(x - x_{i+1})$ does not change sign),</span>
+<span id="cb5-52"><a href="#cb5-52" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-53"><a href="#cb5-53" aria-hidden="true" tabindex="-1"></a>\int_{x_i}^{x_{i+1}} f(x)\, dx - \tfrac{h}{2}(f(x_i) + f(x_{i+1})) = -\frac{h^3}{12} f''(\eta_i)</span>
+<span id="cb5-54"><a href="#cb5-54" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-55"><a href="#cb5-55" aria-hidden="true" tabindex="-1"></a>for some $\eta_i \in (x_i, x_{i+1})$. Summing over all $n$ subintervals and using an intermediate-value argument,</span>
+<span id="cb5-56"><a href="#cb5-56" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-57"><a href="#cb5-57" aria-hidden="true" tabindex="-1"></a>\boxed{\quad I(f) - T_n(f) = -\frac{(b-a)\, h^2}{12}\, f''(\eta) \quad \implies \quad |I(f) - T_n(f)| \le \frac{(b-a)\, h^2}{12} \max_{<span class="co">[</span><span class="ot">a,b</span><span class="co">]</span>} |f''|. \quad}</span>
+<span id="cb5-58"><a href="#cb5-58" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-59"><a href="#cb5-59" aria-hidden="true" tabindex="-1"></a>Trapezoidal is $O(h^2)$ globally — first-order improvement from doubling $n$ halves the error twice.</span>
+<span id="cb5-60"><a href="#cb5-60" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-61"><a href="#cb5-61" aria-hidden="true" tabindex="-1"></a><span class="fu">### Simpson's rule</span></span>
+<span id="cb5-62"><a href="#cb5-62" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-63"><a href="#cb5-63" aria-hidden="true" tabindex="-1"></a>Take $n = 2$: fit a quadratic through $x_0, x_1, x_2 = a, (a+b)/2, b$ and integrate. The weights work out to</span>
+<span id="cb5-64"><a href="#cb5-64" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-65"><a href="#cb5-65" aria-hidden="true" tabindex="-1"></a>S(f) = \frac{h}{3}\bigl(f(x_0) + 4 f(x_1) + f(x_2)\bigr), \qquad h = \tfrac{b-a}{2}.</span>
+<span id="cb5-66"><a href="#cb5-66" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-67"><a href="#cb5-67" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-68"><a href="#cb5-68" aria-hidden="true" tabindex="-1"></a>A pleasant accident: Simpson's rule is *exact on cubics*, not just quadratics. The quadratic interpolant misses the cubic part of $f$, but the error over $<span class="co">[</span><span class="ot">a, b</span><span class="co">]</span>$ is an integral of an odd function about the midpoint, and integrates to zero.</span>
+<span id="cb5-69"><a href="#cb5-69" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-70"><a href="#cb5-70" aria-hidden="true" tabindex="-1"></a>**Composite Simpson** on an even number $n$ of subintervals of width $h$:</span>
+<span id="cb5-71"><a href="#cb5-71" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-72"><a href="#cb5-72" aria-hidden="true" tabindex="-1"></a>S_n(f) = \frac{h}{3}<span class="sc">\!</span>\left( f(x_0) + 4 <span class="sc">\!\!</span>\sum_{\text{odd } i} f(x_i) + 2 <span class="sc">\!\!</span>\sum_{\text{even } i \ne 0, n} f(x_i) + f(x_n) \right).</span>
+<span id="cb5-73"><a href="#cb5-73" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-74"><a href="#cb5-74" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-75"><a href="#cb5-75" aria-hidden="true" tabindex="-1"></a>**Error bound.** Assume $f \in C^4(<span class="co">[</span><span class="ot">a, b</span><span class="co">]</span>)$. The local (single pair of subintervals) error is $-(h^5/90) f^{(4)}(\xi)$; summing gives the global bound</span>
+<span id="cb5-76"><a href="#cb5-76" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-77"><a href="#cb5-77" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span>I(f) - S_n(f)<span class="pp">|</span> \;\le\; \frac{(b - a)\, h^4}{180}\, \max_{<span class="co">[</span><span class="ot">a, b</span><span class="co">]</span>} <span class="pp">|</span>f^{(4)}<span class="pp">|</span>.</span>
+<span id="cb5-78"><a href="#cb5-78" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-79"><a href="#cb5-79" aria-hidden="true" tabindex="-1"></a>Simpson is $O(h^4)$ globally — doubling $n$ cuts the error by sixteen.</span>
+<span id="cb5-80"><a href="#cb5-80" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-81"><a href="#cb5-81" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb5-82"><a href="#cb5-82" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb5-83"><a href="#cb5-83" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.integrate <span class="im">import</span> quad</span>
+<span id="cb5-84"><a href="#cb5-84" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-85"><a href="#cb5-85" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> composite_trap(f, a, b, n):</span>
+<span id="cb5-86"><a href="#cb5-86" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> np.linspace(a, b, n <span class="op">+</span> <span class="dv">1</span>)</span>
+<span id="cb5-87"><a href="#cb5-87" aria-hidden="true" tabindex="-1"></a>    h <span class="op">=</span> (b <span class="op">-</span> a) <span class="op">/</span> n</span>
+<span id="cb5-88"><a href="#cb5-88" aria-hidden="true" tabindex="-1"></a>    y <span class="op">=</span> f(x)</span>
+<span id="cb5-89"><a href="#cb5-89" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> h <span class="op">*</span> (<span class="fl">0.5</span> <span class="op">*</span> y[<span class="dv">0</span>] <span class="op">+</span> y[<span class="dv">1</span>:<span class="op">-</span><span class="dv">1</span>].<span class="bu">sum</span>() <span class="op">+</span> <span class="fl">0.5</span> <span class="op">*</span> y[<span class="op">-</span><span class="dv">1</span>])</span>
+<span id="cb5-90"><a href="#cb5-90" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-91"><a href="#cb5-91" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> composite_simpson(f, a, b, n):</span>
+<span id="cb5-92"><a href="#cb5-92" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> n <span class="op">%</span> <span class="dv">2</span> <span class="op">==</span> <span class="dv">0</span>, <span class="st">"Simpson's rule needs an even number of subintervals"</span></span>
+<span id="cb5-93"><a href="#cb5-93" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> np.linspace(a, b, n <span class="op">+</span> <span class="dv">1</span>)</span>
+<span id="cb5-94"><a href="#cb5-94" aria-hidden="true" tabindex="-1"></a>    h <span class="op">=</span> (b <span class="op">-</span> a) <span class="op">/</span> n</span>
+<span id="cb5-95"><a href="#cb5-95" aria-hidden="true" tabindex="-1"></a>    y <span class="op">=</span> f(x)</span>
+<span id="cb5-96"><a href="#cb5-96" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (h <span class="op">/</span> <span class="fl">3.0</span>) <span class="op">*</span> (y[<span class="dv">0</span>] <span class="op">+</span> y[<span class="op">-</span><span class="dv">1</span>] <span class="op">+</span> <span class="dv">4</span> <span class="op">*</span> y[<span class="dv">1</span>:<span class="op">-</span><span class="dv">1</span>:<span class="dv">2</span>].<span class="bu">sum</span>() <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> y[<span class="dv">2</span>:<span class="op">-</span><span class="dv">2</span>:<span class="dv">2</span>].<span class="bu">sum</span>())</span>
+<span id="cb5-97"><a href="#cb5-97" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-98"><a href="#cb5-98" aria-hidden="true" tabindex="-1"></a>f <span class="op">=</span> <span class="kw">lambda</span> x: np.exp(<span class="op">-</span>x <span class="op">**</span> <span class="dv">2</span>)</span>
+<span id="cb5-99"><a href="#cb5-99" aria-hidden="true" tabindex="-1"></a>exact, _ <span class="op">=</span> quad(f, <span class="dv">0</span>, <span class="dv">1</span>)</span>
+<span id="cb5-100"><a href="#cb5-100" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> n <span class="kw">in</span> [<span class="dv">4</span>, <span class="dv">8</span>, <span class="dv">16</span>, <span class="dv">32</span>, <span class="dv">64</span>]:</span>
+<span id="cb5-101"><a href="#cb5-101" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"n=</span><span class="sc">{</span>n<span class="sc">:3d}</span><span class="ss">  trap err=</span><span class="sc">{</span><span class="bu">abs</span>(composite_trap(f, <span class="dv">0</span>, <span class="dv">1</span>, n) <span class="op">-</span> exact)<span class="sc">:.3e}</span><span class="ss">"</span></span>
+<span id="cb5-102"><a href="#cb5-102" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"   simp err=</span><span class="sc">{</span><span class="bu">abs</span>(composite_simpson(f, <span class="dv">0</span>, <span class="dv">1</span>, n) <span class="op">-</span> exact)<span class="sc">:.3e}</span><span class="ss">"</span>)</span>
+<span id="cb5-103"><a href="#cb5-103" aria-hidden="true" tabindex="-1"></a><span class="co"># n=  4  trap err=3.840e-03   simp err=3.125e-05</span></span>
+<span id="cb5-104"><a href="#cb5-104" aria-hidden="true" tabindex="-1"></a><span class="co"># n=  8  trap err=9.585e-04   simp err=1.988e-06</span></span>
+<span id="cb5-105"><a href="#cb5-105" aria-hidden="true" tabindex="-1"></a><span class="co"># ...</span></span>
+<span id="cb5-106"><a href="#cb5-106" aria-hidden="true" tabindex="-1"></a><span class="co"># n= 64  trap err=1.497e-05   simp err=4.872e-10</span></span>
+<span id="cb5-107"><a href="#cb5-107" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb5-108"><a href="#cb5-108" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-109"><a href="#cb5-109" aria-hidden="true" tabindex="-1"></a>Trapezoidal halves the error at each doubling (factor 4 per doubling since error is $O(h^2)$ and $h$ halves — hence factor 4); Simpson drops by 16. The observed ratios match.</span>
+<span id="cb5-110"><a href="#cb5-110" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-111"><a href="#cb5-111" aria-hidden="true" tabindex="-1"></a>**Higher-order Newton–Cotes.** Simpson's 3/8, Boole's, and beyond exist but are rarely used. For $n \ge 8$ some weights go negative, breaking catastrophic-cancellation safety (Isaacson &amp; Keller, 1966). The right levers are adaptive refinement and Gauss nodes.</span>
+<span id="cb5-112"><a href="#cb5-112" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-113"><a href="#cb5-113" aria-hidden="true" tabindex="-1"></a><span class="fu">## Gauss–Legendre quadrature</span></span>
+<span id="cb5-114"><a href="#cb5-114" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-115"><a href="#cb5-115" aria-hidden="true" tabindex="-1"></a>Newton–Cotes fixes the nodes and solves for the weights. Gauss quadrature uses the extra freedom to choose both.</span>
+<span id="cb5-116"><a href="#cb5-116" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-117"><a href="#cb5-117" aria-hidden="true" tabindex="-1"></a>**The idea.** With $n$ nodes and $n$ weights we have $2n$ parameters. Impose exactness on $1, x, x^2, \ldots, x^{2n-1}$ — a system of $2n$ equations. If a consistent choice exists, the rule is exact on polynomials of degree $\le 2n - 1$ — double what Newton–Cotes gets with the same number of evaluations.</span>
+<span id="cb5-118"><a href="#cb5-118" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-119"><a href="#cb5-119" aria-hidden="true" tabindex="-1"></a>**Theorem (Gauss).** For each $n \ge 1$ there is a unique set of nodes $x_1, \ldots, x_n \in (-1, 1)$ and positive weights $w_1, \ldots, w_n$ such that</span>
+<span id="cb5-120"><a href="#cb5-120" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-121"><a href="#cb5-121" aria-hidden="true" tabindex="-1"></a>\int_{-1}^{1} p(x)\, dx = \sum_{k=1}^n w_k p(x_k) \qquad \forall p \in \mathcal{P}_{2n-1}.</span>
+<span id="cb5-122"><a href="#cb5-122" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-123"><a href="#cb5-123" aria-hidden="true" tabindex="-1"></a>The nodes are the roots of the **Legendre polynomial** $P_n$ (the degree-$n$ orthogonal polynomial on $<span class="co">[</span><span class="ot">-1, 1</span><span class="co">]</span>$ with respect to the uniform weight), and the weights are</span>
+<span id="cb5-124"><a href="#cb5-124" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-125"><a href="#cb5-125" aria-hidden="true" tabindex="-1"></a>w_k = \frac{2}{(1 - x_k^2) <span class="co">[</span><span class="ot">P_n'(x_k)</span><span class="co">]</span>^2}.</span>
+<span id="cb5-126"><a href="#cb5-126" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-127"><a href="#cb5-127" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-128"><a href="#cb5-128" aria-hidden="true" tabindex="-1"></a>**Proof idea.** Given $p \in \mathcal{P}_{2n-1}$, divide by $P_n$: $p = P_n q + r$ with $\deg q, \deg r \le n - 1$. Then $\int p = \int r$ because $P_n \perp \mathcal{P}_{n-1}$. The quadrature is chosen exact on $\mathcal{P}_{n-1}$, so $\sum_k w_k r(x_k) = \int r$. And $\sum_k w_k P_n(x_k) q(x_k) = 0$ since $P_n$ vanishes at the nodes. Hence $\sum_k w_k p(x_k) = \int p$. $\blacksquare$</span>
+<span id="cb5-129"><a href="#cb5-129" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-130"><a href="#cb5-130" aria-hidden="true" tabindex="-1"></a>**Error bound.** For $f \in C^{2n}(<span class="co">[</span><span class="ot">-1, 1</span><span class="co">]</span>)$ (Davis &amp; Rabinowitz, *Methods of Numerical Integration*, 1984),</span>
+<span id="cb5-131"><a href="#cb5-131" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-132"><a href="#cb5-132" aria-hidden="true" tabindex="-1"></a>\int_{-1}^1 f(x)\, dx - \sum_{k=1}^n w_k f(x_k) \;=\; \frac{2^{2n+1}(n!)^4}{(2n+1)<span class="co">[</span><span class="ot">(2n)!</span><span class="co">]</span>^3}\, f^{(2n)}(\xi).</span>
+<span id="cb5-133"><a href="#cb5-133" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-134"><a href="#cb5-134" aria-hidden="true" tabindex="-1"></a>For analytic $f$ this decays faster than any polynomial rate in $n$ — convergence is geometric in the number of nodes.</span>
+<span id="cb5-135"><a href="#cb5-135" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-136"><a href="#cb5-136" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb5-137"><a href="#cb5-137" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.integrate <span class="im">import</span> fixed_quad</span>
+<span id="cb5-138"><a href="#cb5-138" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb5-139"><a href="#cb5-139" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-140"><a href="#cb5-140" aria-hidden="true" tabindex="-1"></a>f <span class="op">=</span> <span class="kw">lambda</span> x: np.exp(<span class="op">-</span>x <span class="op">**</span> <span class="dv">2</span>)</span>
+<span id="cb5-141"><a href="#cb5-141" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> n <span class="kw">in</span> [<span class="dv">3</span>, <span class="dv">5</span>, <span class="dv">8</span>, <span class="dv">12</span>]:</span>
+<span id="cb5-142"><a href="#cb5-142" aria-hidden="true" tabindex="-1"></a>    I, _ <span class="op">=</span> fixed_quad(f, <span class="fl">0.0</span>, <span class="fl">1.0</span>, n<span class="op">=</span>n)</span>
+<span id="cb5-143"><a href="#cb5-143" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"Gauss-Legendre n=</span><span class="sc">{</span>n<span class="sc">:2d}</span><span class="ss">: I=</span><span class="sc">{</span>I<span class="sc">:.14f}</span><span class="ss">"</span>)</span>
+<span id="cb5-144"><a href="#cb5-144" aria-hidden="true" tabindex="-1"></a><span class="co"># Gauss-Legendre n= 8: matches scipy.quad to ~14 digits</span></span>
+<span id="cb5-145"><a href="#cb5-145" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb5-146"><a href="#cb5-146" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-147"><a href="#cb5-147" aria-hidden="true" tabindex="-1"></a>SciPy exposes the raw rule via <span class="in">`scipy.integrate.fixed_quad`</span> (fixed number of nodes) or the nodes and weights themselves via <span class="in">`numpy.polynomial.legendre.leggauss`</span>. Shifting to a general interval $<span class="co">[</span><span class="ot">a, b</span><span class="co">]</span>$ uses $x = \tfrac{a+b}{2} + \tfrac{b-a}{2}\, \tilde x$, with weights multiplied by $\tfrac{b-a}{2}$.</span>
+<span id="cb5-148"><a href="#cb5-148" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-149"><a href="#cb5-149" aria-hidden="true" tabindex="-1"></a><span class="fu">## Adaptive quadrature</span></span>
+<span id="cb5-150"><a href="#cb5-150" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-151"><a href="#cb5-151" aria-hidden="true" tabindex="-1"></a>For a function that is smooth in some regions and spiky in others, a fixed step size is wasteful: the hard region sets $h$, and most of the evaluations go to oversampling the easy regions.</span>
+<span id="cb5-152"><a href="#cb5-152" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-153"><a href="#cb5-153" aria-hidden="true" tabindex="-1"></a>**Adaptive refinement.** Split $<span class="co">[</span><span class="ot">a, b</span><span class="co">]</span>$ into subintervals. On each subinterval, compute two quadrature estimates — a cheap one and a more accurate one — and use their difference as a local error estimator. If the estimated error exceeds a fraction of the tolerance, bisect that subinterval and recurse. Otherwise, accept.</span>
+<span id="cb5-154"><a href="#cb5-154" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-155"><a href="#cb5-155" aria-hidden="true" tabindex="-1"></a><span class="in">`scipy.integrate.quad`</span> wraps the Fortran library **QUADPACK** (Piessens et al., 1983). It uses the **Gauss–Kronrod rule**: an $n$-point Gauss rule plus $n + 1$ interleaved nodes that extend it to a $(2n+1)$-point rule exact on polynomials of degree $\le 3n + 1$. Both estimates use the same evaluations — the interleaved nodes are chosen so the Gauss and Kronrod formulas share $n$ function values. The Gauss–Kronrod pair gives a quadrature result and a credible error estimate in one evaluation stroke.</span>
+<span id="cb5-156"><a href="#cb5-156" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-157"><a href="#cb5-157" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb5-158"><a href="#cb5-158" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb5-159"><a href="#cb5-159" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.integrate <span class="im">import</span> quad</span>
+<span id="cb5-160"><a href="#cb5-160" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-161"><a href="#cb5-161" aria-hidden="true" tabindex="-1"></a><span class="co"># A benign smooth integrand</span></span>
+<span id="cb5-162"><a href="#cb5-162" aria-hidden="true" tabindex="-1"></a>I, err <span class="op">=</span> quad(<span class="kw">lambda</span> x: np.exp(<span class="op">-</span>x <span class="op">**</span> <span class="dv">2</span>), <span class="dv">0</span>, <span class="dv">1</span>)</span>
+<span id="cb5-163"><a href="#cb5-163" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"I = </span><span class="sc">{</span>I<span class="sc">:.12f}</span><span class="ss">   reported err = </span><span class="sc">{</span>err<span class="sc">:.3e}</span><span class="ss">"</span>)</span>
+<span id="cb5-164"><a href="#cb5-164" aria-hidden="true" tabindex="-1"></a><span class="co"># I = 0.746824132812   reported err ≈ 8e-15</span></span>
+<span id="cb5-165"><a href="#cb5-165" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-166"><a href="#cb5-166" aria-hidden="true" tabindex="-1"></a><span class="co"># An oscillatory integrand — adaptive refinement finds the hard region</span></span>
+<span id="cb5-167"><a href="#cb5-167" aria-hidden="true" tabindex="-1"></a>I, err <span class="op">=</span> quad(<span class="kw">lambda</span> x: np.sin(<span class="dv">100</span> <span class="op">*</span> x) <span class="op">/</span> x, <span class="fl">0.01</span>, <span class="dv">1</span>)</span>
+<span id="cb5-168"><a href="#cb5-168" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"oscillatory: I = </span><span class="sc">{</span>I<span class="sc">:.6f}</span><span class="ss">   err = </span><span class="sc">{</span>err<span class="sc">:.3e}</span><span class="ss">"</span>)</span>
+<span id="cb5-169"><a href="#cb5-169" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-170"><a href="#cb5-170" aria-hidden="true" tabindex="-1"></a><span class="co"># A singularity at an endpoint — quad handles with the 'points' hint or a change of variable</span></span>
+<span id="cb5-171"><a href="#cb5-171" aria-hidden="true" tabindex="-1"></a><span class="co"># For 1/sqrt(x) on (0, 1]:</span></span>
+<span id="cb5-172"><a href="#cb5-172" aria-hidden="true" tabindex="-1"></a>I, err <span class="op">=</span> quad(<span class="kw">lambda</span> x: <span class="dv">1</span> <span class="op">/</span> np.sqrt(x), <span class="dv">0</span>, <span class="dv">1</span>)</span>
+<span id="cb5-173"><a href="#cb5-173" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"1/sqrt(x) on (0,1]: I = </span><span class="sc">{</span>I<span class="sc">:.6f}</span><span class="ss"> (exact = 2)   err = </span><span class="sc">{</span>err<span class="sc">:.3e}</span><span class="ss">"</span>)</span>
+<span id="cb5-174"><a href="#cb5-174" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb5-175"><a href="#cb5-175" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-176"><a href="#cb5-176" aria-hidden="true" tabindex="-1"></a>**When quad is wrong.** QUADPACK assumes smoothness within each subinterval. For known singularities, pass their locations via <span class="in">`points=[...]`</span>. For oscillatory integrands with a known frequency, use <span class="in">`weight='sin'`</span> / <span class="in">`'cos'`</span>. For non-finite integrands, reparametrise first.</span>
+<span id="cb5-177"><a href="#cb5-177" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-178"><a href="#cb5-178" aria-hidden="true" tabindex="-1"></a><span class="fu">## Multi-dimensional integration</span></span>
+<span id="cb5-179"><a href="#cb5-179" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-180"><a href="#cb5-180" aria-hidden="true" tabindex="-1"></a>A **tensor-product** rule combines a 1-D Gauss rule in each coordinate: $n^d$ nodes on a $d$-dimensional grid. For a smooth $f$ the error in terms of total evaluations $N = n^d$ is $O(N^{-p/d})$ — the exponent degrades linearly in $d$. For $p = 2$ (trapezoidal) and $d = 10$, that's $O(N^{-1/5})$: barely any convergence.</span>
+<span id="cb5-181"><a href="#cb5-181" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-182"><a href="#cb5-182" aria-hidden="true" tabindex="-1"></a>**Monte Carlo.** Draw $N$ i.i.d. $X_i \sim \text{Uniform}(<span class="co">[</span><span class="ot">a, b</span><span class="co">]</span>^d)$. The unbiased estimator</span>
+<span id="cb5-183"><a href="#cb5-183" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-184"><a href="#cb5-184" aria-hidden="true" tabindex="-1"></a>\hat I_N = \frac{\prod_j (b_j - a_j)}{N} \sum_{i=1}^N f(X_i), \qquad \mathrm{SE}(\hat I_N) = \frac{\sigma(f)}{\sqrt{N}} \prod_j (b_j - a_j)</span>
+<span id="cb5-185"><a href="#cb5-185" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-186"><a href="#cb5-186" aria-hidden="true" tabindex="-1"></a>converges at $O(N^{-1/2})$ regardless of $d$ — controlled only by $\sigma(f) = \mathrm{Var}(f(X))^{1/2}$.</span>
+<span id="cb5-187"><a href="#cb5-187" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-188"><a href="#cb5-188" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb5-189"><a href="#cb5-189" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">42</span>)</span>
+<span id="cb5-190"><a href="#cb5-190" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> mc_integrate(f, a, b, N):</span>
+<span id="cb5-191"><a href="#cb5-191" aria-hidden="true" tabindex="-1"></a>    a, b <span class="op">=</span> np.atleast_1d(a), np.atleast_1d(b)</span>
+<span id="cb5-192"><a href="#cb5-192" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> rng.uniform(a, b, size<span class="op">=</span>(N, a.size))</span>
+<span id="cb5-193"><a href="#cb5-193" aria-hidden="true" tabindex="-1"></a>    vol <span class="op">=</span> np.prod(b <span class="op">-</span> a)</span>
+<span id="cb5-194"><a href="#cb5-194" aria-hidden="true" tabindex="-1"></a>    vals <span class="op">=</span> np.apply_along_axis(f, <span class="dv">1</span>, X)</span>
+<span id="cb5-195"><a href="#cb5-195" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> vol <span class="op">*</span> vals.mean(), vol <span class="op">*</span> vals.std(ddof<span class="op">=</span><span class="dv">1</span>) <span class="op">/</span> np.sqrt(N)</span>
+<span id="cb5-196"><a href="#cb5-196" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-197"><a href="#cb5-197" aria-hidden="true" tabindex="-1"></a>f <span class="op">=</span> <span class="kw">lambda</span> x: np.exp(<span class="op">-</span><span class="fl">0.5</span> <span class="op">*</span> (x <span class="op">**</span> <span class="dv">2</span>).<span class="bu">sum</span>())        <span class="co"># 10-D Gaussian-like</span></span>
+<span id="cb5-198"><a href="#cb5-198" aria-hidden="true" tabindex="-1"></a>I, se <span class="op">=</span> mc_integrate(f, [<span class="dv">0</span>]<span class="op">*</span><span class="dv">10</span>, [<span class="dv">1</span>]<span class="op">*</span><span class="dv">10</span>, N<span class="op">=</span><span class="dv">100_000</span>)</span>
+<span id="cb5-199"><a href="#cb5-199" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"MC 10-D: I = </span><span class="sc">{</span>I<span class="sc">:.6f}</span><span class="ss"> ± </span><span class="sc">{</span>se<span class="sc">:.6f}</span><span class="ss">"</span>)</span>
+<span id="cb5-200"><a href="#cb5-200" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb5-201"><a href="#cb5-201" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-202"><a href="#cb5-202" aria-hidden="true" tabindex="-1"></a>**Crossover.** Tensor Simpson wins at $d \le 3$, is competitive at $d = 4$, and loses badly for $d \ge 6$. Monte Carlo with variance reduction (importance sampling, control variates, stratified sampling) dominates for $d \gtrsim 5$. **Quasi–Monte Carlo** (Sobol', Halton — <span class="in">`scipy.stats.qmc`</span>) gives $O((\log N)^d / N)$ for smooth integrands of bounded variation, intermediate between MC and tensor-product rules.</span>
+<span id="cb5-203"><a href="#cb5-203" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-204"><a href="#cb5-204" aria-hidden="true" tabindex="-1"></a><span class="fu">## Pitfalls</span></span>
+<span id="cb5-205"><a href="#cb5-205" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-206"><a href="#cb5-206" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>**Over-integrating.** <span class="in">`scipy.integrate.quad`</span> typically needs 20–50 evaluations for 13-digit accuracy on a well-behaved integrand. Spending $n = 10^4$ Simpson evaluations "to be safe" wastes time and adds round-off noise.</span>
+<span id="cb5-207"><a href="#cb5-207" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>**Endpoint singularities.** Trapezoidal and Simpson assume finite derivatives up to the relevant order. For $f(x) = x^{-1/2}$ the integral exists but the rules don't converge at the advertised rate. Reparametrise ($x = u^2$ here) or pass <span class="in">`points=[...]`</span> to <span class="in">`quad`</span>.</span>
+<span id="cb5-208"><a href="#cb5-208" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>**Oscillatory integrands.** Equispaced rules on $\int \sin(\omega x) g(x)\, dx$ with large $\omega$ need $h \ll 1/\omega$. Use <span class="in">`quad(..., weight='sin', wvar=omega)`</span> or Filon's method.</span>
+<span id="cb5-209"><a href="#cb5-209" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span>**Infinite intervals.** <span class="in">`quad`</span> accepts <span class="in">`b=np.inf`</span>; truncating by hand loses the tail.</span>
+<span id="cb5-210"><a href="#cb5-210" aria-hidden="true" tabindex="-1"></a><span class="ss">5. </span>**Method mismatch.** Composite Simpson on a function with a jump converges at $O(h)$, not $O(h^4)$. The derivation assumes $C^4$; Simpson doesn't verify. Check smoothness.</span>
+<span id="cb5-211"><a href="#cb5-211" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-212"><a href="#cb5-212" aria-hidden="true" tabindex="-1"></a><span class="fu">## Which method, when</span></span>
+<span id="cb5-213"><a href="#cb5-213" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-214"><a href="#cb5-214" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Integrand <span class="pp">|</span> Dimension <span class="pp">|</span> Reach for <span class="pp">|</span></span>
+<span id="cb5-215"><a href="#cb5-215" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|---|</span></span>
+<span id="cb5-216"><a href="#cb5-216" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Smooth, finite interval <span class="pp">|</span> 1 <span class="pp">|</span> <span class="in">`scipy.integrate.quad`</span> <span class="pp">|</span></span>
+<span id="cb5-217"><a href="#cb5-217" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Smooth, known period / parity <span class="pp">|</span> 1 <span class="pp">|</span> Gauss–Legendre at $n \sim 10$–$20$ <span class="pp">|</span></span>
+<span id="cb5-218"><a href="#cb5-218" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Smooth, tabulated $(x_i, y_i)$ <span class="pp">|</span> 1 <span class="pp">|</span> <span class="in">`scipy.integrate.simpson`</span> or <span class="in">`trapezoid`</span> <span class="pp">|</span></span>
+<span id="cb5-219"><a href="#cb5-219" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Oscillatory <span class="pp">|</span> 1 <span class="pp">|</span> <span class="in">`quad(..., weight='sin'/'cos')`</span> <span class="pp">|</span></span>
+<span id="cb5-220"><a href="#cb5-220" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Singular endpoint <span class="pp">|</span> 1 <span class="pp">|</span> Reparametrise, then <span class="in">`quad`</span> <span class="pp">|</span></span>
+<span id="cb5-221"><a href="#cb5-221" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Smooth <span class="pp">|</span> 2–4 <span class="pp">|</span> Tensor-product Gauss–Legendre, or <span class="in">`scipy.integrate.dblquad`</span> / <span class="in">`tplquad`</span> <span class="pp">|</span></span>
+<span id="cb5-222"><a href="#cb5-222" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Smooth <span class="pp">|</span> $\ge 5$ <span class="pp">|</span> Monte Carlo + importance sampling, or Quasi-MC <span class="pp">|</span></span>
+<span id="cb5-223"><a href="#cb5-223" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Expectation in a model <span class="pp">|</span> any <span class="pp">|</span> Monte Carlo (potentially with control variates or MCMC) <span class="pp">|</span></span>
+<span id="cb5-224"><a href="#cb5-224" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-225"><a href="#cb5-225" aria-hidden="true" tabindex="-1"></a><span class="fu">## References</span></span>
+<span id="cb5-226"><a href="#cb5-226" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-227"><a href="#cb5-227" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Davis, Philip J. &amp; Philip Rabinowitz.** *Methods of Numerical Integration*, 2nd ed. Academic Press, 1984; reissued Dover, 2007. The classical reference for quadrature in one and several dimensions.</span>
+<span id="cb5-228"><a href="#cb5-228" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Piessens, Robert, Elise de Doncker-Kapenga, Christoph W. Überhuber &amp; David K. Kahaner.** *QUADPACK: A Subroutine Package for Automatic Integration*. Springer, 1983. The algorithms behind <span class="in">`scipy.integrate.quad`</span>.</span>
+<span id="cb5-229"><a href="#cb5-229" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Trefethen, Lloyd N.** *Approximation Theory and Approximation Practice*, extended edition. SIAM, 2019. Chapter 19 on Clenshaw–Curtis and Gauss quadrature; convergence pictures in terms of analyticity.</span>
+<span id="cb5-230"><a href="#cb5-230" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Burden, Richard L. &amp; J. Douglas Faires.** *Numerical Analysis*. Cengage, 10th ed. 2016. Chapter 4 for Newton–Cotes, Gauss, and composite rules with error analyses.</span>
+<span id="cb5-231"><a href="#cb5-231" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Quarteroni, Alfio, Riccardo Sacco &amp; Fausto Saleri.** *Numerical Mathematics*. Springer, 2nd ed. 2007. Chapter 9 for a modern treatment including adaptive and multidimensional quadrature.</span>
+<span id="cb5-232"><a href="#cb5-232" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Caflisch, Russel E.** "Monte Carlo and quasi-Monte Carlo methods." *Acta Numerica*, 7:1–49, 1998. The canonical survey of MC and QMC convergence.</span>
+<span id="cb5-233"><a href="#cb5-233" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**SciPy documentation.** <span class="in">`scipy.integrate`</span> reference: <span class="ot">&lt;https://docs.scipy.org/doc/scipy/reference/integrate.html&gt;</span>.</span>
+<span id="cb5-234"><a href="#cb5-234" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-235"><a href="#cb5-235" aria-hidden="true" tabindex="-1"></a><span class="fu">## Next</span></span>
+<span id="cb5-236"><a href="#cb5-236" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-237"><a href="#cb5-237" aria-hidden="true" tabindex="-1"></a>→ <span class="co">[</span><span class="ot">Lecture 5 · Numerical ODEs</span><span class="co">](05-odes.qmd)</span> — initial-value problems, where quadrature gives way to time-stepping and the stability picture takes over.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->
 <footer class="footer">

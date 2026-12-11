@@ -34,7 +34,7 @@
     "href": "index.html#lectures",
     "title": "Numerical Analysis with Python",
     "section": "Lectures",
-    "text": "Lectures\n\n\n\n\n\n\nTitle\n\n\n\nSubtitle\n\n\n\n\n\n\n\n\n1 · Error, conditioning, stability\n\n\nWhy numerical analysis is a discipline and not a lookup table\n\n\n\n\n\n\n2 · Root finding\n\n\nBisection, Newton, secant — and when each is the right tool\n\n\n\n\n\n\n3 · Interpolation and approximation\n\n\nFrom discrete samples back to a continuous function\n\n\n\n\n\n\n4 · Numerical integration\n\n\nQuadrature rules, adaptive strategies, and when Monte Carlo wins\n\n\n\n\n\n\n5 · Numerical ODEs\n\n\nEuler, Runge–Kutta, stiff systems, and the right black box\n\n\n\n\n\n\nNo matching items",
+    "text": "Lectures\n\n\n\n\n\n\nTitle\n\n\n\nSubtitle\n\n\n\n\n\n\n\n\n1 · Error, conditioning, stability\n\n\nWhy numerical analysis is a discipline and not a lookup table\n\n\n\n\n\n\n2 · Root finding\n\n\nBisection, Newton, secant — and when each is the right tool\n\n\n\n\n\n\n3 · Interpolation and approximation\n\n\nPolynomials, Chebyshev nodes, cubic splines — and when interpolation is the wrong tool\n\n\n\n\n\n\n4 · Numerical integration\n\n\nTrapezoidal, Simpson, Gauss–Legendre, adaptive quadrature — and when Monte Carlo wins\n\n\n\n\n\n\n5 · Numerical ODEs\n\n\nEuler stability, Runge–Kutta, adaptive RK45, and when you need an implicit solver\n\n\n\n\n\n\nNo matching items",
     "crumbs": [
       "Overview"
     ]
@@ -356,7 +356,19 @@
     "href": "lectures/05-odes.html",
     "title": "5 · Numerical ODEs",
     "section": "",
-    "text": "WarningStatus\n\n\n\nDraft outline — full content to follow.",
+    "text": "By the end of this page you’ll be able to:\n\nDerive the explicit-Euler stability condition h|\\lambda| \\le 2 for the linear test equation and explain what it says about non-linear problems.\nWrite down the four-stage classical Runge–Kutta update (RK4), quote its local and global order, and understand why order-4 is the common sweet spot.\nUse scipy.integrate.solve_ivp with its default adaptive RK45 (Dormand–Prince) and know what the embedded error estimator is doing.\nRecognise stiffness, switch to an implicit solver (BDF or Radau), and see on van der Pol why the explicit step count explodes while the implicit solver stays comfortable.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "5 · Numerical ODEs"
+    ]
+  },
+  {
+    "objectID": "lectures/05-odes.html#what-youll-get-from-this-lecture",
+    "href": "lectures/05-odes.html#what-youll-get-from-this-lecture",
+    "title": "5 · Numerical ODEs",
+    "section": "",
+    "text": "By the end of this page you’ll be able to:\n\nDerive the explicit-Euler stability condition h|\\lambda| \\le 2 for the linear test equation and explain what it says about non-linear problems.\nWrite down the four-stage classical Runge–Kutta update (RK4), quote its local and global order, and understand why order-4 is the common sweet spot.\nUse scipy.integrate.solve_ivp with its default adaptive RK45 (Dormand–Prince) and know what the embedded error estimator is doing.\nRecognise stiffness, switch to an implicit solver (BDF or Radau), and see on van der Pol why the explicit step count explodes while the implicit solver stays comfortable.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -368,7 +380,7 @@
     "href": "lectures/05-odes.html#the-problem",
     "title": "5 · Numerical ODEs",
     "section": "The problem",
-    "text": "The problem\nSolve the initial-value problem\n\n\\dot{y}(t) = f(t, y(t)), \\qquad y(t_0) = y_0,\n\nover t \\in [t_0, T].",
+    "text": "The problem\nGiven f : [t_0, T] \\times \\mathbb{R}^d \\to \\mathbb{R}^d and y_0 \\in \\mathbb{R}^d, solve the initial-value problem (IVP) \n\\dot y(t) = f(t, y(t)), \\qquad y(t_0) = y_0, \\qquad t \\in [t_0, T].\n\nPicard–Lindelöf gives local existence and uniqueness under the usual Lipschitz hypothesis; we take this for granted. The numerics job is to approximate y on a mesh t_0 &lt; t_1 &lt; \\cdots &lt; t_N = T with step sizes h_n = t_{n+1} - t_n. Two quality dimensions matter: order of accuracy (how fast error decays as h \\to 0) and stability (whether error stays bounded at fixed h). They are related but not the same.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -376,11 +388,11 @@
     ]
   },
   {
-    "objectID": "lectures/05-odes.html#explicit-euler",
-    "href": "lectures/05-odes.html#explicit-euler",
+    "objectID": "lectures/05-odes.html#explicit-euler-and-the-stability-threshold",
+    "href": "lectures/05-odes.html#explicit-euler-and-the-stability-threshold",
     "title": "5 · Numerical ODEs",
-    "section": "Explicit Euler",
-    "text": "Explicit Euler\nSimplest possible: y_{n+1} = y_n + h f(t_n, y_n).\n\nOrder of accuracy: O(h).\nStability: the explicit Euler step is stable only when |1 + h \\lambda| \\le 1 for the problem’s eigenvalues \\lambda. For stiff systems with large negative \\lambda, this forces impossibly small steps.\n\nUse it to understand what’s going on, never in production.",
+    "section": "Explicit Euler and the stability threshold",
+    "text": "Explicit Euler and the stability threshold\nThe simplest method is explicit Euler: \ny_{n+1} = y_n + h\\, f(t_n, y_n).\n\nOrder. Taylor-expanding the exact solution, \ny(t_{n+1}) = y(t_n) + h\\, \\dot y(t_n) + \\tfrac{h^2}{2}\\, \\ddot y(t_n) + O(h^3) = y(t_n) + h\\, f(t_n, y(t_n)) + O(h^2).\n So the local truncation error is O(h^2) per step and (accumulated over (T - t_0)/h steps) the global error is O(h). First order — slow, but consistent.\nStability. Apply Euler to Dahlquist’s linear test equation \n\\dot y = \\lambda y, \\qquad \\lambda \\in \\mathbb{C}, \\quad \\mathrm{Re}(\\lambda) &lt; 0,\n whose exact solution decays to 0. Euler gives \ny_{n+1} = (1 + h\\lambda)\\, y_n = (1 + h\\lambda)^{n+1}\\, y_0.\n The numerical solution decays iff |1 + h\\lambda| \\le 1. The set \\{z \\in \\mathbb{C} : |1 + z| \\le 1\\} is the disc of radius 1 centred at -1, so the stability region of explicit Euler is that disc.\nReal \\lambda &lt; 0. Specialising to \\lambda \\in \\mathbb{R}_{&lt;0}: |1 + h\\lambda| \\le 1 iff -2 \\le h\\lambda \\le 0, i.e. \n\\boxed{\\quad h\\, |\\lambda| \\;\\le\\; 2. \\quad}\n Cross this threshold and the numerical solution grows without bound even though the exact solution decays.\nimport numpy as np\n\ndef explicit_euler(lam, h, N, y0=1.0):\n    y = y0\n    out = [y]\n    for _ in range(N):\n        y = y + h * lam * y\n        out.append(y)\n    return np.array(out)\n\nlam = -50.0\nprint(\"h|lam|=1.5 (stable), last 3:\", explicit_euler(lam, 0.03, 20)[-3:])\n# h|lam|=1.5 (stable), last 3: ≈ [3.8e-06, -1.9e-06, 9.5e-07]\n\nprint(\"h|lam|=2.5 (unstable), last 3:\", explicit_euler(lam, 0.05, 20)[-3:])\n# h|lam|=2.5 (unstable), last 3: ≈ [1478, -2217, 3325]\nAt h = 0.03 the stability condition is satisfied with margin and the iterates decay toward zero. At h = 0.05 the condition fails — the iterates alternate sign and grow geometrically. Nothing is wrong with the derivation of Euler; the method simply is not stable here.\nNon-linear implication. For a non-linear \\dot y = f(t, y), linearise locally: the stability condition becomes h\\, \\rho(\\partial f/\\partial y) \\le 2 where \\rho is the Jacobian’s spectral radius. Large negative eigenvalues — fast-decaying modes — bound the step even when you don’t care about resolving them. This is the stiffness picture, revisited below.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -388,11 +400,23 @@
     ]
   },
   {
-    "objectID": "lectures/05-odes.html#rungekutta",
-    "href": "lectures/05-odes.html#rungekutta",
+    "objectID": "lectures/05-odes.html#rungekutta-methods",
+    "href": "lectures/05-odes.html#rungekutta-methods",
     "title": "5 · Numerical ODEs",
-    "section": "Runge–Kutta",
-    "text": "Runge–Kutta\nRK4 is the workhorse: four function evaluations per step, order-4 accuracy, stable for most non-stiff problems.\ndef rk4_step(f, t, y, h):\n    k1 = f(t, y)\n    k2 = f(t + h/2, y + h*k1/2)\n    k3 = f(t + h/2, y + h*k2/2)\n    k4 = f(t + h,   y + h*k3)\n    return y + h * (k1 + 2*k2 + 2*k3 + k4) / 6\nAdaptive variants (Dormand–Prince, Cash–Karp) compute a higher-order “sister” estimate at little extra cost, use the difference to adapt step size. Default in scipy.",
+    "section": "Runge–Kutta methods",
+    "text": "Runge–Kutta methods\nExplicit Euler uses one function evaluation per step. More function evaluations buy more order if they are placed wisely. A general s-stage explicit Runge–Kutta method is \n\\begin{aligned}\nk_1 &= f(t_n, y_n), \\\\\nk_i &= f\\!\\left(t_n + c_i h,\\; y_n + h \\sum_{j=1}^{i-1} a_{ij} k_j \\right), \\quad i = 2, \\ldots, s, \\\\\ny_{n+1} &= y_n + h \\sum_{i=1}^s b_i k_i.\n\\end{aligned}\n The tuple (c_i, a_{ij}, b_i) is encoded in a Butcher tableau. The scheme has order p if its Taylor expansion matches the exact flow through terms of order h^p.\nMatching the exact flow at orders h, h^2, h^3, h^4 produces a system of order conditions on (c, A, b). For p = 4, Kutta (1901) found a four-stage solution now known as classical RK4:\n\n\\begin{array}{c|cccc}\n0 & & & & \\\\\n\\tfrac{1}{2} & \\tfrac{1}{2} & & & \\\\\n\\tfrac{1}{2} & 0 & \\tfrac{1}{2} & & \\\\\n1 & 0 & 0 & 1 & \\\\\n\\hline\n& \\tfrac{1}{6} & \\tfrac{1}{3} & \\tfrac{1}{3} & \\tfrac{1}{6}\n\\end{array}\n\nEquivalently: \n\\begin{aligned}\nk_1 &= f(t_n, y_n), \\\\\nk_2 &= f(t_n + h/2,\\; y_n + (h/2) k_1), \\\\\nk_3 &= f(t_n + h/2,\\; y_n + (h/2) k_2), \\\\\nk_4 &= f(t_n + h,\\;\\; y_n + h k_3), \\\\\ny_{n+1} &= y_n + \\tfrac{h}{6}(k_1 + 2 k_2 + 2 k_3 + k_4).\n\\end{aligned}\n\nOrder. Local truncation error O(h^5) per step; global error O(h^4) over the integration interval.\nWhy order 4 is the sweet spot. Order conditions grow combinatorially: 1, 2, 4, 8, 17, 37, … for orders 1 through 6 (Butcher trees; Hairer, Nørsett & Wanner 1993). Through order 4 an s-stage explicit RK can achieve order s; from order 5 upward, s &gt; p — more evaluations per unit of order. Combined with Dormand–Prince 5(4) adaptively (below), classical RK4 remains an excellent fixed-step method for smooth non-stiff problems.\ndef rk4_step(f, t, y, h):\n    k1 = f(t,         y)\n    k2 = f(t + h / 2, y + (h / 2) * k1)\n    k3 = f(t + h / 2, y + (h / 2) * k2)\n    k4 = f(t + h,     y + h * k3)\n    return y + (h / 6.0) * (k1 + 2 * k2 + 2 * k3 + k4)\nStability region. RK4’s stability function R(z) = 1 + z + z^2/2 + z^3/6 + z^4/24 (the degree-4 Taylor polynomial of e^z) defines a region larger than Euler’s disc but still bounded. For real \\lambda &lt; 0 the stability threshold is approximately h|\\lambda| \\le 2.78 — better than Euler but still finite. All explicit RK methods have bounded stability regions.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "5 · Numerical ODEs"
+    ]
+  },
+  {
+    "objectID": "lectures/05-odes.html#adaptive-step-size-dormandprince-and-rk45",
+    "href": "lectures/05-odes.html#adaptive-step-size-dormandprince-and-rk45",
+    "title": "5 · Numerical ODEs",
+    "section": "Adaptive step size: Dormand–Prince and RK45",
+    "text": "Adaptive step size: Dormand–Prince and RK45\nFor problems where f varies in difficulty — sharp transitions, slow drift, periodic bursts — a fixed step size either resolves the hard parts and wastes effort on the easy parts, or saves time and misses the hard parts. Adaptive methods estimate the local error at each step and refine.\nEmbedded pair. The Dormand–Prince (DOPRI5, 1980) method uses seven stages with two different output formulas: an order-5 result y_{n+1} for propagation and an order-4 result \\tilde y_{n+1} for error estimation. Both share the same k_i — no extra function evaluations beyond the seven. The local error is estimated as \ne_n \\;\\approx\\; y_{n+1} - \\tilde y_{n+1}.\n\nStep-size control. Given a tolerance \\tau, if \\|e_n\\| \\le \\tau accept the step and enlarge h; otherwise reject, shrink h, retry. The scaling is proportional to (\\tau / \\|e_n\\|)^{1/5} for an order-5 method (fifth-root of the error ratio), clamped to avoid wild swings.\nscipy.integrate.solve_ivp(..., method='RK45') is this Dormand–Prince scheme. Tolerances are rtol (default 10^{-3}) and atol (default 10^{-6}); the step is accepted when the error component-wise satisfies |e_i| \\le \\texttt{atol} + \\texttt{rtol} \\cdot |y_i|.\nimport numpy as np\nfrom scipy.integrate import solve_ivp\n\ndef lorenz(t, y, sigma=10.0, beta=8.0/3, rho=28.0):\n    x, yv, z = y\n    return [sigma * (yv - x), x * (rho - z) - yv, x * yv - beta * z]\n\nsol = solve_ivp(lorenz, (0.0, 40.0), [1.0, 1.0, 1.0],\n                method='RK45', rtol=1e-8, atol=1e-10,\n                dense_output=True)        # dense_output lets us evaluate sol.sol(t)\n\nprint(f\"RK45 on Lorenz: success={sol.success}, steps={sol.t.size}, nfev={sol.nfev}\")\n# Each step uses about six function evaluations (shared across the embedded pair).\nOther families in solve_ivp. DOP853 (Dormand–Prince, order 8 with embedded order 5) is excellent for smooth non-stiff problems at tight tolerances. RK23 (Bogacki–Shampine order 3(2)) is a lighter option for loose tolerances.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -404,7 +428,7 @@
     "href": "lectures/05-odes.html#stiff-problems",
     "title": "5 · Numerical ODEs",
     "section": "Stiff problems",
-    "text": "Stiff problems\nA system is stiff when it has widely separated eigenvalues — e.g., chemical kinetics with fast and slow reactions. Explicit methods need absurdly small steps to stay stable.\nFix: implicit methods. Backward Euler, implicit RK, BDF (scipy.integrate.solve_ivp(..., method=\"BDF\")). Each step requires a nonlinear solve (hence slower per-step), but you take vastly larger steps.",
+    "text": "Stiff problems\nA system is stiff when it has characteristic time scales spanning many orders of magnitude — some modes decay far faster than the time scale you care about. Explicit methods are then step-bounded by the fastest mode (stability) even though accuracy would be happy with a much larger step.\nOperational definition (Lambert, Numerical Methods for Ordinary Differential Systems, 1991): a problem is stiff when an explicit method takes “many more” steps than the required accuracy alone would suggest.\nArchetypal example: van der Pol. The oscillator \n\\ddot u - \\mu(1 - u^2) \\dot u + u = 0\n written as y = (u, \\dot u)^\\top is \n\\dot y_1 = y_2, \\qquad \\dot y_2 = \\mu (1 - y_1^2) y_2 - y_1.\n For \\mu \\to \\infty the dynamics develop sharp relaxation jumps alternating with slow drifts, and the Jacobian eigenvalues range over \\sim \\pm \\mu. Explicit methods stall on the jumps.\nimport numpy as np\nfrom scipy.integrate import solve_ivp\n\ndef vdp(t, y, mu):\n    return [y[1], mu * (1 - y[0] ** 2) * y[1] - y[0]]\n\nmu = 100.0\nsol_rk  = solve_ivp(vdp, (0, 500), [2.0, 0.0], method='RK45', args=(mu,),\n                    rtol=1e-6, atol=1e-9)\nsol_bdf = solve_ivp(vdp, (0, 500), [2.0, 0.0], method='BDF', args=(mu,),\n                    rtol=1e-6, atol=1e-9)\n\nprint(f\"mu={mu}: RK45  -&gt; {sol_rk.t.size} accepted steps, {sol_rk.nfev} f-evals\")\nprint(f\"mu={mu}: BDF   -&gt; {sol_bdf.t.size} accepted steps, {sol_bdf.nfev} f-evals\")\n# mu=100.0: RK45 -&gt; 28258 accepted steps, 197192 f-evals\n# mu=100.0: BDF  -&gt;  2644 accepted steps,   7903 f-evals\nRK45 does the job but takes two orders of magnitude more function evaluations than BDF. The gap grows with \\mu: at \\mu = 10^4, RK45 stalls completely.\nImplicit methods. The remedy is a method whose stability region covers the left half plane (A-stable). An s-stage implicit RK evaluates f at the unknown stages — a nonlinear system in (k_1, \\ldots, k_s) solved by Newton iteration at each step. More expensive per step, but step size is no longer stability-bounded.\n\nBackward Euler: A-stable, first order, didactic.\nBDF-p (Backward Differentiation Formulas): multistep implicit, variable order in solve_ivp(..., method='BDF'). A(\\alpha)-stable at high order; the de facto standard for stiff problems.\nRadau IIA: implicit RK, A-stable and L-stable, order 5 in solve_ivp(..., method='Radau'). Good for very stiff systems and index-1 DAEs.\nLSODA: ODEPACK’s auto-detecting solver (method='LSODA'); switches between Adams and BDF depending on observed stiffness. A safe black box when the regime is unknown.\n\nBDF is the default stiff choice; Radau for very stiff or DAE-like; LSODA when you want the solver to decide.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -412,11 +436,11 @@
     ]
   },
   {
-    "objectID": "lectures/05-odes.html#the-right-black-box",
-    "href": "lectures/05-odes.html#the-right-black-box",
+    "objectID": "lectures/05-odes.html#boundary-value-problems-a-brief-detour",
+    "href": "lectures/05-odes.html#boundary-value-problems-a-brief-detour",
     "title": "5 · Numerical ODEs",
-    "section": "The right black box",
-    "text": "The right black box\nFor almost everything, scipy.integrate.solve_ivp is correct:\nfrom scipy.integrate import solve_ivp\n\ndef lorenz(t, y, sigma=10, beta=8/3, rho=28):\n    x, yv, z = y\n    return [sigma*(yv - x), x*(rho - z) - yv, x*yv - beta*z]\n\nsol = solve_ivp(lorenz, (0, 40), y0=[1, 1, 1],\n                method=\"RK45\",  # or \"LSODA\" for auto-stiff detection\n                rtol=1e-8, atol=1e-10, dense_output=True)\nMethods available: \"RK45\" (Dormand–Prince, default), \"RK23\", \"DOP853\" (high-order), \"Radau\" (stiff, implicit), \"BDF\" (stiff), \"LSODA\" (auto-switching).",
+    "section": "Boundary-value problems: a brief detour",
+    "text": "Boundary-value problems: a brief detour\nFor a two-point BVP \\dot y = f(t, y), g_a(y(a)) = 0, g_b(y(b)) = 0, two standard approaches:\n\nShooting. Guess the missing initial conditions, solve the IVP from a to b, update by Newton on the terminal residual. Simple and effective; sensitive to the initial guess when the IVP is stiff or oscillatory.\nFinite differences / collocation. Discretise [a, b] into N nodes, write the ODE as a system of nonlinear algebraic equations, solve by Newton. Robust, handles stiffness, scales to large N. scipy.integrate.solve_bvp implements Lobatto IIIa collocation and is usually the right tool.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -424,11 +448,47 @@
     ]
   },
   {
-    "objectID": "lectures/05-odes.html#return",
-    "href": "lectures/05-odes.html#return",
+    "objectID": "lectures/05-odes.html#pitfalls",
+    "href": "lectures/05-odes.html#pitfalls",
     "title": "5 · Numerical ODEs",
-    "section": "Return",
-    "text": "Return\nTo course home · or try Lab 1 · Three root-finders compared",
+    "section": "Pitfalls",
+    "text": "Pitfalls\n\nTreating RK45 as universally correct. On a stiff system with \\mu \\gtrsim 100 it succeeds but spends 100× a BDF solver’s work. Check sol.nfev after any slow solve.\nTolerance confusion. rtol and atol combine as atol + rtol * |y|. For |y| \\to 0, atol dominates. Set atol to the smallest value below which the component doesn’t matter.\ndense_output=False by default. solve_ivp returns only the accepted mesh. For evaluation at arbitrary t, pass t_eval=... or dense_output=True.\nNon-smooth f. Discontinuities break the order conditions. Integrate in pieces using events=... to locate the switch.\nConservation laws. Explicit RK does not preserve first integrals. For long-time integration of Hamiltonian systems (Kepler, molecular dynamics), use a symplectic integrator — leapfrog / Störmer–Verlet / Yoshida. solve_ivp does not ship one; see Hairer, Lubich & Wanner, Geometric Numerical Integration, 2006.\nSilent step throttling. A stiff problem on an explicit solver can fail silently by shrinking its step to near zero. Watch sol.message and sol.status.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "5 · Numerical ODEs"
+    ]
+  },
+  {
+    "objectID": "lectures/05-odes.html#which-method-when",
+    "href": "lectures/05-odes.html#which-method-when",
+    "title": "5 · Numerical ODEs",
+    "section": "Which method, when",
+    "text": "Which method, when\n\n\n\n\n\n\n\nProblem\nReach for\n\n\n\n\nSmooth non-stiff IVP, general precision\nsolve_ivp(..., method='RK45') (default)\n\n\nSmooth non-stiff IVP, very tight tolerance\nsolve_ivp(..., method='DOP853')\n\n\nStiff IVP, moderate precision\nsolve_ivp(..., method='BDF')\n\n\nVery stiff IVP or DAE-like\nsolve_ivp(..., method='Radau')\n\n\nUnknown stiffness regime\nsolve_ivp(..., method='LSODA')\n\n\nConservative long-time integration\nSymplectic integrator (external library, e.g. scipy does not ship one)\n\n\nTwo-point boundary-value problem\nsolve_bvp (collocation)\n\n\nDelay or stochastic DE\nExternal libraries (jitcdde, sdeint, diffeqpy)",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "5 · Numerical ODEs"
+    ]
+  },
+  {
+    "objectID": "lectures/05-odes.html#references",
+    "href": "lectures/05-odes.html#references",
+    "title": "5 · Numerical ODEs",
+    "section": "References",
+    "text": "References\n\nHairer, Ernst, Syvert P. Nørsett & Gerhard Wanner. Solving Ordinary Differential Equations I: Nonstiff Problems, 2nd ed. Springer, 1993. The canonical reference for Runge–Kutta methods, order conditions, Butcher trees, and adaptive step-size control.\nHairer, Ernst & Gerhard Wanner. Solving Ordinary Differential Equations II: Stiff and Differential-Algebraic Problems, 2nd ed. Springer, 1996. The companion volume on stiffness, BDF, implicit RK, and DAEs.\nHairer, Ernst, Christian Lubich & Gerhard Wanner. Geometric Numerical Integration, 2nd ed. Springer, 2006. Symplectic and structure-preserving methods.\nButcher, John C. Numerical Methods for Ordinary Differential Equations, 3rd ed. Wiley, 2016. Complete treatment of RK methods from the inventor of Butcher tableaux.\nBurden, Richard L. & J. Douglas Faires. Numerical Analysis. Cengage, 10th ed. 2016. Chapter 5 for an undergraduate-level treatment of RK, multistep, and stability.\nDormand, J. R. & P. J. Prince. “A family of embedded Runge–Kutta formulae.” Journal of Computational and Applied Mathematics, 6(1):19–26, 1980. The original DOPRI5 paper behind solve_ivp’s default.\nSciPy documentation. scipy.integrate.solve_ivp reference: https://docs.scipy.org/doc/scipy/reference/generated/scipy.integrate.solve_ivp.html.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "5 · Numerical ODEs"
+    ]
+  },
+  {
+    "objectID": "lectures/05-odes.html#next",
+    "href": "lectures/05-odes.html#next",
+    "title": "5 · Numerical ODEs",
+    "section": "Next",
+    "text": "Next\nReturn to the course home, or try Lab 1 · Three root-finders compared to put the first five lectures into practice.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -524,7 +584,7 @@
     "href": "lectures/04-integration.html",
     "title": "4 · Numerical integration",
     "section": "",
-    "text": "WarningStatus\n\n\n\nDraft outline — full content to follow.",
+    "text": "By the end of this page you’ll be able to:\n\nDerive the composite trapezoidal and Simpson error bounds from the interpolation error of Lecture 3 and pick a step size h to meet a target tolerance.\nState why n-point Gauss–Legendre is exact on polynomials of degree \\le 2n - 1 and locate the nodes as roots of Legendre polynomials.\nUse scipy.integrate.quad as the default and know what it does under the hood (adaptive Gauss–Kronrod).\nRecognise the crossover in dimension d where tensor-product quadrature loses to Monte Carlo and act accordingly.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -532,11 +592,11 @@
     ]
   },
   {
-    "objectID": "lectures/04-integration.html#the-problem",
-    "href": "lectures/04-integration.html#the-problem",
+    "objectID": "lectures/04-integration.html#what-youll-get-from-this-lecture",
+    "href": "lectures/04-integration.html#what-youll-get-from-this-lecture",
     "title": "4 · Numerical integration",
-    "section": "The problem",
-    "text": "The problem\nCompute \\int_a^b f(x) \\, dx when the antiderivative is unknown or inconvenient. Three families of methods, ordered by sophistication.",
+    "section": "",
+    "text": "By the end of this page you’ll be able to:\n\nDerive the composite trapezoidal and Simpson error bounds from the interpolation error of Lecture 3 and pick a step size h to meet a target tolerance.\nState why n-point Gauss–Legendre is exact on polynomials of degree \\le 2n - 1 and locate the nodes as roots of Legendre polynomials.\nUse scipy.integrate.quad as the default and know what it does under the hood (adaptive Gauss–Kronrod).\nRecognise the crossover in dimension d where tensor-product quadrature loses to Monte Carlo and act accordingly.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -544,11 +604,11 @@
     ]
   },
   {
-    "objectID": "lectures/04-integration.html#newtoncotes-closed-forms",
-    "href": "lectures/04-integration.html#newtoncotes-closed-forms",
+    "objectID": "lectures/04-integration.html#the-setup",
+    "href": "lectures/04-integration.html#the-setup",
     "title": "4 · Numerical integration",
-    "section": "Newton–Cotes (closed forms)",
-    "text": "Newton–Cotes (closed forms)\nApproximate f by a polynomial through equally spaced nodes, integrate the polynomial exactly.\n\nTrapezoidal rule: error O(h^2) for smooth f.\nSimpson’s rule: error O(h^4). Free lunch over trapezoidal.\nSimpson’s 3/8 and higher: diminishing returns, numerical stability worse.\n\nfrom scipy.integrate import trapezoid, simpson",
+    "section": "The setup",
+    "text": "The setup\nWe want to compute \nI(f) = \\int_a^b f(x)\\, dx\n when the antiderivative is unknown or inconvenient. Every quadrature rule we will see is a linear functional \nQ_n(f) = \\sum_{k=0}^{n} w_k f(x_k),\n specified by nodes x_k \\in [a, b] and weights w_k. Three families: Newton–Cotes (equispaced nodes, interpolate and integrate), Gauss quadrature (choose nodes to maximise exactness), adaptive strategies (refine where the error is).",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -556,11 +616,23 @@
     ]
   },
   {
-    "objectID": "lectures/04-integration.html#gauss-quadrature",
-    "href": "lectures/04-integration.html#gauss-quadrature",
+    "objectID": "lectures/04-integration.html#newtoncotes",
+    "href": "lectures/04-integration.html#newtoncotes",
     "title": "4 · Numerical integration",
-    "section": "Gauss quadrature",
-    "text": "Gauss quadrature\nChoose node positions as well as weights. For smooth integrands, n-point Gauss–Legendre is exact on polynomials of degree \\le 2n-1 — twice the degree of Newton–Cotes with n points.\nfrom scipy.integrate import fixed_quad   # Gauss-Legendre\nI, _ = fixed_quad(f, a, b, n=10)",
+    "section": "Newton–Cotes",
+    "text": "Newton–Cotes\nFix n + 1 equispaced nodes x_k = a + k h with h = (b-a)/n. Interpolate f at these nodes by a polynomial p_n of degree \\le n and set Q_n(f) = \\int_a^b p_n(x)\\, dx. The weights are \nw_k = \\int_a^b \\ell_k(x)\\, dx,\n where \\ell_k is the k-th Lagrange cardinal polynomial. By construction Q_n is exact on polynomials of degree \\le n.\n\nTrapezoidal rule\nTake n = 1: linear interpolation on [a, b] gives \nQ_1(f) = \\frac{b - a}{2}\\bigl(f(a) + f(b)\\bigr).\n Over a single interval this is poor. The composite trapezoidal rule on n subintervals of width h = (b-a)/n is \nT_n(f) = h \\left( \\tfrac{1}{2} f(x_0) + f(x_1) + \\cdots + f(x_{n-1}) + \\tfrac{1}{2} f(x_n) \\right).\n\nError bound. Assume f \\in C^2([a, b]). On a single subinterval [x_i, x_{i+1}], the interpolation error formula from Lecture 3 gives \nf(x) - p_1(x) = \\tfrac{1}{2} f''(\\xi_i(x)) (x - x_i)(x - x_{i+1}).\n Integrating over [x_i, x_{i+1}] and using the mean-value theorem for integrals (the factor (x - x_i)(x - x_{i+1}) does not change sign), \n\\int_{x_i}^{x_{i+1}} f(x)\\, dx - \\tfrac{h}{2}(f(x_i) + f(x_{i+1})) = -\\frac{h^3}{12} f''(\\eta_i)\n for some \\eta_i \\in (x_i, x_{i+1}). Summing over all n subintervals and using an intermediate-value argument, \n\\boxed{\\quad I(f) - T_n(f) = -\\frac{(b-a)\\, h^2}{12}\\, f''(\\eta) \\quad \\implies \\quad |I(f) - T_n(f)| \\le \\frac{(b-a)\\, h^2}{12} \\max_{[a,b]} |f''|. \\quad}\n Trapezoidal is O(h^2) globally — first-order improvement from doubling n halves the error twice.\n\n\nSimpson’s rule\nTake n = 2: fit a quadratic through x_0, x_1, x_2 = a, (a+b)/2, b and integrate. The weights work out to \nS(f) = \\frac{h}{3}\\bigl(f(x_0) + 4 f(x_1) + f(x_2)\\bigr), \\qquad h = \\tfrac{b-a}{2}.\n\nA pleasant accident: Simpson’s rule is exact on cubics, not just quadratics. The quadratic interpolant misses the cubic part of f, but the error over [a, b] is an integral of an odd function about the midpoint, and integrates to zero.\nComposite Simpson on an even number n of subintervals of width h: \nS_n(f) = \\frac{h}{3}\\!\\left( f(x_0) + 4 \\!\\!\\sum_{\\text{odd } i} f(x_i) + 2 \\!\\!\\sum_{\\text{even } i \\ne 0, n} f(x_i) + f(x_n) \\right).\n\nError bound. Assume f \\in C^4([a, b]). The local (single pair of subintervals) error is -(h^5/90) f^{(4)}(\\xi); summing gives the global bound \n|I(f) - S_n(f)| \\;\\le\\; \\frac{(b - a)\\, h^4}{180}\\, \\max_{[a, b]} |f^{(4)}|.\n Simpson is O(h^4) globally — doubling n cuts the error by sixteen.\nimport numpy as np\nfrom scipy.integrate import quad\n\ndef composite_trap(f, a, b, n):\n    x = np.linspace(a, b, n + 1)\n    h = (b - a) / n\n    y = f(x)\n    return h * (0.5 * y[0] + y[1:-1].sum() + 0.5 * y[-1])\n\ndef composite_simpson(f, a, b, n):\n    assert n % 2 == 0, \"Simpson's rule needs an even number of subintervals\"\n    x = np.linspace(a, b, n + 1)\n    h = (b - a) / n\n    y = f(x)\n    return (h / 3.0) * (y[0] + y[-1] + 4 * y[1:-1:2].sum() + 2 * y[2:-2:2].sum())\n\nf = lambda x: np.exp(-x ** 2)\nexact, _ = quad(f, 0, 1)\nfor n in [4, 8, 16, 32, 64]:\n    print(f\"n={n:3d}  trap err={abs(composite_trap(f, 0, 1, n) - exact):.3e}\"\n          f\"   simp err={abs(composite_simpson(f, 0, 1, n) - exact):.3e}\")\n# n=  4  trap err=3.840e-03   simp err=3.125e-05\n# n=  8  trap err=9.585e-04   simp err=1.988e-06\n# ...\n# n= 64  trap err=1.497e-05   simp err=4.872e-10\nTrapezoidal halves the error at each doubling (factor 4 per doubling since error is O(h^2) and h halves — hence factor 4); Simpson drops by 16. The observed ratios match.\nHigher-order Newton–Cotes. Simpson’s 3/8, Boole’s, and beyond exist but are rarely used. For n \\ge 8 some weights go negative, breaking catastrophic-cancellation safety (Isaacson & Keller, 1966). The right levers are adaptive refinement and Gauss nodes.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "4 · Numerical integration"
+    ]
+  },
+  {
+    "objectID": "lectures/04-integration.html#gausslegendre-quadrature",
+    "href": "lectures/04-integration.html#gausslegendre-quadrature",
+    "title": "4 · Numerical integration",
+    "section": "Gauss–Legendre quadrature",
+    "text": "Gauss–Legendre quadrature\nNewton–Cotes fixes the nodes and solves for the weights. Gauss quadrature uses the extra freedom to choose both.\nThe idea. With n nodes and n weights we have 2n parameters. Impose exactness on 1, x, x^2, \\ldots, x^{2n-1} — a system of 2n equations. If a consistent choice exists, the rule is exact on polynomials of degree \\le 2n - 1 — double what Newton–Cotes gets with the same number of evaluations.\nTheorem (Gauss). For each n \\ge 1 there is a unique set of nodes x_1, \\ldots, x_n \\in (-1, 1) and positive weights w_1, \\ldots, w_n such that \n\\int_{-1}^{1} p(x)\\, dx = \\sum_{k=1}^n w_k p(x_k) \\qquad \\forall p \\in \\mathcal{P}_{2n-1}.\n The nodes are the roots of the Legendre polynomial P_n (the degree-n orthogonal polynomial on [-1, 1] with respect to the uniform weight), and the weights are \nw_k = \\frac{2}{(1 - x_k^2) [P_n'(x_k)]^2}.\n\nProof idea. Given p \\in \\mathcal{P}_{2n-1}, divide by P_n: p = P_n q + r with \\deg q, \\deg r \\le n - 1. Then \\int p = \\int r because P_n \\perp \\mathcal{P}_{n-1}. The quadrature is chosen exact on \\mathcal{P}_{n-1}, so \\sum_k w_k r(x_k) = \\int r. And \\sum_k w_k P_n(x_k) q(x_k) = 0 since P_n vanishes at the nodes. Hence \\sum_k w_k p(x_k) = \\int p. \\blacksquare\nError bound. For f \\in C^{2n}([-1, 1]) (Davis & Rabinowitz, Methods of Numerical Integration, 1984), \n\\int_{-1}^1 f(x)\\, dx - \\sum_{k=1}^n w_k f(x_k) \\;=\\; \\frac{2^{2n+1}(n!)^4}{(2n+1)[(2n)!]^3}\\, f^{(2n)}(\\xi).\n For analytic f this decays faster than any polynomial rate in n — convergence is geometric in the number of nodes.\nfrom scipy.integrate import fixed_quad\nimport numpy as np\n\nf = lambda x: np.exp(-x ** 2)\nfor n in [3, 5, 8, 12]:\n    I, _ = fixed_quad(f, 0.0, 1.0, n=n)\n    print(f\"Gauss-Legendre n={n:2d}: I={I:.14f}\")\n# Gauss-Legendre n= 8: matches scipy.quad to ~14 digits\nSciPy exposes the raw rule via scipy.integrate.fixed_quad (fixed number of nodes) or the nodes and weights themselves via numpy.polynomial.legendre.leggauss. Shifting to a general interval [a, b] uses x = \\tfrac{a+b}{2} + \\tfrac{b-a}{2}\\, \\tilde x, with weights multiplied by \\tfrac{b-a}{2}.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -572,7 +644,7 @@
     "href": "lectures/04-integration.html#adaptive-quadrature",
     "title": "4 · Numerical integration",
     "section": "Adaptive quadrature",
-    "text": "Adaptive quadrature\nSplit the interval; estimate the error on each subinterval; refine where the error is largest. scipy.integrate.quad is Fortran QUADPACK — adaptive, robust, usually the right default.\nfrom scipy.integrate import quad\nI, err_est = quad(f, a, b)",
+    "text": "Adaptive quadrature\nFor a function that is smooth in some regions and spiky in others, a fixed step size is wasteful: the hard region sets h, and most of the evaluations go to oversampling the easy regions.\nAdaptive refinement. Split [a, b] into subintervals. On each subinterval, compute two quadrature estimates — a cheap one and a more accurate one — and use their difference as a local error estimator. If the estimated error exceeds a fraction of the tolerance, bisect that subinterval and recurse. Otherwise, accept.\nscipy.integrate.quad wraps the Fortran library QUADPACK (Piessens et al., 1983). It uses the Gauss–Kronrod rule: an n-point Gauss rule plus n + 1 interleaved nodes that extend it to a (2n+1)-point rule exact on polynomials of degree \\le 3n + 1. Both estimates use the same evaluations — the interleaved nodes are chosen so the Gauss and Kronrod formulas share n function values. The Gauss–Kronrod pair gives a quadrature result and a credible error estimate in one evaluation stroke.\nimport numpy as np\nfrom scipy.integrate import quad\n\n# A benign smooth integrand\nI, err = quad(lambda x: np.exp(-x ** 2), 0, 1)\nprint(f\"I = {I:.12f}   reported err = {err:.3e}\")\n# I = 0.746824132812   reported err ≈ 8e-15\n\n# An oscillatory integrand — adaptive refinement finds the hard region\nI, err = quad(lambda x: np.sin(100 * x) / x, 0.01, 1)\nprint(f\"oscillatory: I = {I:.6f}   err = {err:.3e}\")\n\n# A singularity at an endpoint — quad handles with the 'points' hint or a change of variable\n# For 1/sqrt(x) on (0, 1]:\nI, err = quad(lambda x: 1 / np.sqrt(x), 0, 1)\nprint(f\"1/sqrt(x) on (0,1]: I = {I:.6f} (exact = 2)   err = {err:.3e}\")\nWhen quad is wrong. QUADPACK assumes smoothness within each subinterval. For known singularities, pass their locations via points=[...]. For oscillatory integrands with a known frequency, use weight='sin' / 'cos'. For non-finite integrands, reparametrise first.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -580,11 +652,47 @@
     ]
   },
   {
-    "objectID": "lectures/04-integration.html#when-monte-carlo-wins",
-    "href": "lectures/04-integration.html#when-monte-carlo-wins",
+    "objectID": "lectures/04-integration.html#multi-dimensional-integration",
+    "href": "lectures/04-integration.html#multi-dimensional-integration",
     "title": "4 · Numerical integration",
-    "section": "When Monte Carlo wins",
-    "text": "When Monte Carlo wins\n\nHigh dimension. Quadrature has error O(n^{-p/d}) in d dimensions; Monte Carlo has O(n^{-1/2}) regardless of d. For d \\gtrsim 5, MC is already competitive; for d \\gtrsim 10, MC dominates.\nDiscontinuous or badly behaved integrands. Adaptive quadrature can thrash; MC degrades gracefully.\nExpectation computations in ML (variational inference, RL returns): MC + importance sampling is the only game in town.\n\n# Simple Monte Carlo estimate of ∫_0^1 f(x) dx\nsamples = np.random.random(10_000)\nI_mc = np.mean(f(samples))",
+    "section": "Multi-dimensional integration",
+    "text": "Multi-dimensional integration\nA tensor-product rule combines a 1-D Gauss rule in each coordinate: n^d nodes on a d-dimensional grid. For a smooth f the error in terms of total evaluations N = n^d is O(N^{-p/d}) — the exponent degrades linearly in d. For p = 2 (trapezoidal) and d = 10, that’s O(N^{-1/5}): barely any convergence.\nMonte Carlo. Draw N i.i.d. X_i \\sim \\text{Uniform}([a, b]^d). The unbiased estimator \n\\hat I_N = \\frac{\\prod_j (b_j - a_j)}{N} \\sum_{i=1}^N f(X_i), \\qquad \\mathrm{SE}(\\hat I_N) = \\frac{\\sigma(f)}{\\sqrt{N}} \\prod_j (b_j - a_j)\n converges at O(N^{-1/2}) regardless of d — controlled only by \\sigma(f) = \\mathrm{Var}(f(X))^{1/2}.\nrng = np.random.default_rng(42)\ndef mc_integrate(f, a, b, N):\n    a, b = np.atleast_1d(a), np.atleast_1d(b)\n    X = rng.uniform(a, b, size=(N, a.size))\n    vol = np.prod(b - a)\n    vals = np.apply_along_axis(f, 1, X)\n    return vol * vals.mean(), vol * vals.std(ddof=1) / np.sqrt(N)\n\nf = lambda x: np.exp(-0.5 * (x ** 2).sum())        # 10-D Gaussian-like\nI, se = mc_integrate(f, [0]*10, [1]*10, N=100_000)\nprint(f\"MC 10-D: I = {I:.6f} ± {se:.6f}\")\nCrossover. Tensor Simpson wins at d \\le 3, is competitive at d = 4, and loses badly for d \\ge 6. Monte Carlo with variance reduction (importance sampling, control variates, stratified sampling) dominates for d \\gtrsim 5. Quasi–Monte Carlo (Sobol’, Halton — scipy.stats.qmc) gives O((\\log N)^d / N) for smooth integrands of bounded variation, intermediate between MC and tensor-product rules.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "4 · Numerical integration"
+    ]
+  },
+  {
+    "objectID": "lectures/04-integration.html#pitfalls",
+    "href": "lectures/04-integration.html#pitfalls",
+    "title": "4 · Numerical integration",
+    "section": "Pitfalls",
+    "text": "Pitfalls\n\nOver-integrating. scipy.integrate.quad typically needs 20–50 evaluations for 13-digit accuracy on a well-behaved integrand. Spending n = 10^4 Simpson evaluations “to be safe” wastes time and adds round-off noise.\nEndpoint singularities. Trapezoidal and Simpson assume finite derivatives up to the relevant order. For f(x) = x^{-1/2} the integral exists but the rules don’t converge at the advertised rate. Reparametrise (x = u^2 here) or pass points=[...] to quad.\nOscillatory integrands. Equispaced rules on \\int \\sin(\\omega x) g(x)\\, dx with large \\omega need h \\ll 1/\\omega. Use quad(..., weight='sin', wvar=omega) or Filon’s method.\nInfinite intervals. quad accepts b=np.inf; truncating by hand loses the tail.\nMethod mismatch. Composite Simpson on a function with a jump converges at O(h), not O(h^4). The derivation assumes C^4; Simpson doesn’t verify. Check smoothness.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "4 · Numerical integration"
+    ]
+  },
+  {
+    "objectID": "lectures/04-integration.html#which-method-when",
+    "href": "lectures/04-integration.html#which-method-when",
+    "title": "4 · Numerical integration",
+    "section": "Which method, when",
+    "text": "Which method, when\n\n\n\n\n\n\n\n\nIntegrand\nDimension\nReach for\n\n\n\n\nSmooth, finite interval\n1\nscipy.integrate.quad\n\n\nSmooth, known period / parity\n1\nGauss–Legendre at n \\sim 10–20\n\n\nSmooth, tabulated (x_i, y_i)\n1\nscipy.integrate.simpson or trapezoid\n\n\nOscillatory\n1\nquad(..., weight='sin'/'cos')\n\n\nSingular endpoint\n1\nReparametrise, then quad\n\n\nSmooth\n2–4\nTensor-product Gauss–Legendre, or scipy.integrate.dblquad / tplquad\n\n\nSmooth\n\\ge 5\nMonte Carlo + importance sampling, or Quasi-MC\n\n\nExpectation in a model\nany\nMonte Carlo (potentially with control variates or MCMC)",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "4 · Numerical integration"
+    ]
+  },
+  {
+    "objectID": "lectures/04-integration.html#references",
+    "href": "lectures/04-integration.html#references",
+    "title": "4 · Numerical integration",
+    "section": "References",
+    "text": "References\n\nDavis, Philip J. & Philip Rabinowitz. Methods of Numerical Integration, 2nd ed. Academic Press, 1984; reissued Dover, 2007. The classical reference for quadrature in one and several dimensions.\nPiessens, Robert, Elise de Doncker-Kapenga, Christoph W. Überhuber & David K. Kahaner. QUADPACK: A Subroutine Package for Automatic Integration. Springer, 1983. The algorithms behind scipy.integrate.quad.\nTrefethen, Lloyd N. Approximation Theory and Approximation Practice, extended edition. SIAM, 2019. Chapter 19 on Clenshaw–Curtis and Gauss quadrature; convergence pictures in terms of analyticity.\nBurden, Richard L. & J. Douglas Faires. Numerical Analysis. Cengage, 10th ed. 2016. Chapter 4 for Newton–Cotes, Gauss, and composite rules with error analyses.\nQuarteroni, Alfio, Riccardo Sacco & Fausto Saleri. Numerical Mathematics. Springer, 2nd ed. 2007. Chapter 9 for a modern treatment including adaptive and multidimensional quadrature.\nCaflisch, Russel E. “Monte Carlo and quasi-Monte Carlo methods.” Acta Numerica, 7:1–49, 1998. The canonical survey of MC and QMC convergence.\nSciPy documentation. scipy.integrate reference: https://docs.scipy.org/doc/scipy/reference/integrate.html.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -596,7 +704,7 @@
     "href": "lectures/04-integration.html#next",
     "title": "4 · Numerical integration",
     "section": "Next",
-    "text": "Next\n→ Lecture 5 · Numerical ODEs",
+    "text": "Next\n→ Lecture 5 · Numerical ODEs — initial-value problems, where quadrature gives way to time-stepping and the stability picture takes over.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -608,7 +716,19 @@
     "href": "lectures/03-interpolation.html",
     "title": "3 · Interpolation and approximation",
     "section": "",
-    "text": "WarningStatus\n\n\n\nDraft outline — full content to follow.",
+    "text": "By the end of this page you’ll be able to:\n\nState the Lagrange interpolation error formula and use it to bound \\|f - p_n\\|_\\infty for a smooth f.\nExplain Runge’s phenomenon on equispaced nodes via the Lebesgue constant, and switch to Chebyshev nodes when it matters.\nUse scipy.interpolate.CubicSpline and pick a boundary condition (natural / clamped / not-a-knot) that fits the problem.\nRecognise when interpolation is the wrong tool — noisy data, discontinuities, or data on a scattered high-dimensional grid — and pick an approximation method instead.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "3 · Interpolation and approximation"
+    ]
+  },
+  {
+    "objectID": "lectures/03-interpolation.html#what-youll-get-from-this-lecture",
+    "href": "lectures/03-interpolation.html#what-youll-get-from-this-lecture",
+    "title": "3 · Interpolation and approximation",
+    "section": "",
+    "text": "By the end of this page you’ll be able to:\n\nState the Lagrange interpolation error formula and use it to bound \\|f - p_n\\|_\\infty for a smooth f.\nExplain Runge’s phenomenon on equispaced nodes via the Lebesgue constant, and switch to Chebyshev nodes when it matters.\nUse scipy.interpolate.CubicSpline and pick a boundary condition (natural / clamped / not-a-knot) that fits the problem.\nRecognise when interpolation is the wrong tool — noisy data, discontinuities, or data on a scattered high-dimensional grid — and pick an approximation method instead.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -620,7 +740,7 @@
     "href": "lectures/03-interpolation.html#two-different-problems-with-the-same-name",
     "title": "3 · Interpolation and approximation",
     "section": "Two different problems with the same name",
-    "text": "Two different problems with the same name\n\nInterpolation: given (x_i, y_i), find a function g with g(x_i) = y_i exactly at every node. Nodes are sacred.\nApproximation: given (x_i, y_i) possibly noisy, find a function g close to the data in some average sense. Nodes are negotiable.\n\nChoose interpolation when nodes are exact (grid points of a PDE solver). Choose approximation when nodes have noise (measurements, observations).",
+    "text": "Two different problems with the same name\nGiven sample points (x_i, y_i)_{i=0}^n, there are two reconstructions you might want:\n\nInterpolation. Find g with g(x_i) = y_i exactly. The nodes are sacred; you believe the samples.\nApproximation. Find g close to the data on average. The nodes are negotiable; you expect noise.\n\nPick interpolation for exact samples (PDE grid points, lookup tables, geometry control points). Pick approximation for measurements. Interpolating noisy data with a high-degree polynomial is one of the most common ways to ship a pretty-looking numerical disaster.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -628,11 +748,11 @@
     ]
   },
   {
-    "objectID": "lectures/03-interpolation.html#polynomial-interpolation",
-    "href": "lectures/03-interpolation.html#polynomial-interpolation",
+    "objectID": "lectures/03-interpolation.html#polynomial-interpolation-existence-and-the-lagrange-form",
+    "href": "lectures/03-interpolation.html#polynomial-interpolation-existence-and-the-lagrange-form",
     "title": "3 · Interpolation and approximation",
-    "section": "Polynomial interpolation",
-    "text": "Polynomial interpolation\nLagrange form: a unique polynomial of degree \\le n passes through n+1 nodes.\n\np(x) = \\sum_{i=0}^n y_i \\prod_{j \\ne i} \\frac{x - x_j}{x_i - x_j}.\n\nRunge’s phenomenon: for equally spaced nodes on a wide interval, high-degree polynomials oscillate wildly near the endpoints. Mitigation: use Chebyshev nodes (clustered near endpoints) or go to splines.\nimport numpy as np\nfrom scipy.interpolate import lagrange",
+    "section": "Polynomial interpolation: existence and the Lagrange form",
+    "text": "Polynomial interpolation: existence and the Lagrange form\nTheorem (Unisolvence). Let x_0, \\ldots, x_n be n+1 distinct real numbers and let y_0, \\ldots, y_n \\in \\mathbb{R}. There exists a unique polynomial p_n of degree \\le n with p_n(x_i) = y_i for every i.\nProof sketch. Existence is by construction (Lagrange form, below). Uniqueness follows because the difference of two interpolants has n+1 zeros and degree \\le n, hence is identically zero. \\blacksquare\nLagrange form. Define the cardinal polynomials \n\\ell_i(x) = \\prod_{\\substack{j=0 \\\\ j \\ne i}}^n \\frac{x - x_j}{x_i - x_j}, \\qquad \\ell_i(x_j) = \\delta_{ij}.\n Then p_n(x) = \\sum_{i=0}^n y_i\\,\\ell_i(x). It is a correct way to write the answer and a bad way to evaluate it. The Newton form with divided differences is O(n) to update when a node is added, and the barycentric form (Berrut & Trefethen, SIAM Review 46, 2004) is numerically stable at any degree.\nError formula. If f \\in C^{n+1}([a,b]) and p_n interpolates f at distinct nodes x_0, \\ldots, x_n \\in [a,b], then for every x \\in [a,b] there is \\xi = \\xi(x) \\in (a,b) with \nf(x) - p_n(x) \\;=\\; \\frac{f^{(n+1)}(\\xi)}{(n+1)!} \\, \\omega_n(x), \\qquad \\omega_n(x) = \\prod_{i=0}^n (x - x_i).\n Two factors control the error: the smoothness of f through f^{(n+1)}, and the node polynomial \\omega_n which depends only on the node layout. Choosing nodes to minimise \\|\\omega_n\\|_\\infty is the whole story behind Chebyshev nodes.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -640,11 +760,11 @@
     ]
   },
   {
-    "objectID": "lectures/03-interpolation.html#splines",
-    "href": "lectures/03-interpolation.html#splines",
+    "objectID": "lectures/03-interpolation.html#runges-phenomenon",
+    "href": "lectures/03-interpolation.html#runges-phenomenon",
     "title": "3 · Interpolation and approximation",
-    "section": "Splines",
-    "text": "Splines\nPiecewise polynomials with continuity constraints at the knots. Natural cubic spline: C^2 everywhere, no oscillation, excellent default for smooth data.\nfrom scipy.interpolate import CubicSpline\ncs = CubicSpline(x, y, bc_type=\"natural\")",
+    "section": "Runge’s phenomenon",
+    "text": "Runge’s phenomenon\nThe canonical cautionary example is f(x) = 1/(1 + 25 x^2) on [-1, 1] (Carl Runge, 1901). Interpolate at n+1 equispaced nodes and let n grow: the error at the endpoints does not decay — it diverges.\nimport numpy as np\nfrom scipy.interpolate import lagrange, CubicSpline\n\ndef runge(x):\n    return 1.0 / (1.0 + 25.0 * x**2)\n\nn = 15\nx_eq = np.linspace(-1.0, 1.0, n)\ny_eq = runge(x_eq)\np_eq = lagrange(x_eq, y_eq)\n\n# Chebyshev nodes of the first kind (roots of T_n) on [-1, 1]\nk = np.arange(1, n + 1)\nx_ch = np.cos((2 * k - 1) * np.pi / (2 * n))\ny_ch = runge(x_ch)\np_ch = lagrange(x_ch, y_ch)\n\nxx = np.linspace(-1.0, 1.0, 1001)\nerr_eq = np.max(np.abs(p_eq(xx) - runge(xx)))\nerr_ch = np.max(np.abs(p_ch(xx) - runge(xx)))\nprint(f\"n={n} nodes: equispaced max error = {err_eq:.3e}\")\nprint(f\"n={n} nodes: Chebyshev   max error = {err_ch:.3e}\")\n# n=15 nodes: equispaced max error = 7.192e+00\n# n=15 nodes: Chebyshev   max error = 4.660e-02\nAt n = 15 the equispaced interpolant overshoots by a factor of seven at the endpoints; the Chebyshev interpolant has error \\approx 5 \\times 10^{-2} and continues to improve with n. Doubling the equispaced n makes things worse.\nThe Lebesgue constant. Interpolation at nodes \\{x_i\\} is a linear map from C[a,b] (sup norm) to itself, and its operator norm is the Lebesgue constant \n\\Lambda_n = \\max_{x \\in [a,b]} \\sum_{i=0}^n |\\ell_i(x)|.\n It controls the near-optimality of the interpolant: if p_n^* is the best polynomial approximant of degree n to f in the sup norm, then \n\\|f - p_n\\|_\\infty \\;\\le\\; (1 + \\Lambda_n)\\, \\|f - p_n^*\\|_\\infty.\n A small \\Lambda_n means interpolation is nearly as good as the best polynomial; a large \\Lambda_n means it can be far worse. For equispaced nodes \n\\Lambda_n \\;\\sim\\; \\frac{2^{n+1}}{e \\, n \\, \\log n} \\qquad (n \\to \\infty)\n — exponential in n (Trefethen, Approximation Theory and Approximation Practice, ch. 15). For Chebyshev nodes of the first kind \n\\Lambda_n \\;\\sim\\; \\frac{2}{\\pi} \\log n\n — logarithmic, which is in fact within a constant of the theoretical optimum for any node choice.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -652,11 +772,35 @@
     ]
   },
   {
-    "objectID": "lectures/03-interpolation.html#least-squares-approximation",
-    "href": "lectures/03-interpolation.html#least-squares-approximation",
+    "objectID": "lectures/03-interpolation.html#chebyshev-nodes",
+    "href": "lectures/03-interpolation.html#chebyshev-nodes",
     "title": "3 · Interpolation and approximation",
-    "section": "Least-squares approximation",
-    "text": "Least-squares approximation\nFor noisy data, minimise \\sum (p(x_i) - y_i)^2 over polynomials of degree \\le d. Closed-form via normal equations (Cholesky) or QR — see the Linear Algebra with Julia course, Lecture 4.\ncoefs = np.polyfit(x, y, deg=3)",
+    "section": "Chebyshev nodes",
+    "text": "Chebyshev nodes\nThe Chebyshev nodes of the first kind on [-1, 1] are the roots of the Chebyshev polynomial T_n(x) = \\cos(n \\arccos x): \nx_k = \\cos\\!\\left( \\frac{(2k - 1) \\pi}{2 n} \\right), \\qquad k = 1, \\ldots, n.\n They cluster near the endpoints — precisely where equispaced nodes fail — with density \\propto 1 / \\sqrt{1 - x^2}. For any choice of nodes on [-1, 1], \n\\min_{x_0, \\ldots, x_n} \\|\\omega_n\\|_\\infty \\;=\\; 2^{-n},\n achieved by the Chebyshev nodes. Via the error formula this gives \n\\|f - p_n\\|_\\infty \\;\\le\\; \\frac{\\|f^{(n+1)}\\|_\\infty}{2^n (n+1)!},\n so for f analytic in a neighbourhood of [-1, 1] the error decays geometrically in n — the right picture for Chebyshev interpolation is “double the nodes, square the error.”\nTransplanting to a general interval [a, b]: use x_k = \\tfrac{a+b}{2} + \\tfrac{b-a}{2} \\cos((2k-1)\\pi / (2n)).\nIn practice. Build the interpolant with the barycentric formula; evaluate in O(n) per point. chebfun (MATLAB) and chebpy treat a function as its Chebyshev interpolant throughout; for light use, numpy.polynomial.chebyshev exposes the standard operations.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "3 · Interpolation and approximation"
+    ]
+  },
+  {
+    "objectID": "lectures/03-interpolation.html#cubic-splines",
+    "href": "lectures/03-interpolation.html#cubic-splines",
+    "title": "3 · Interpolation and approximation",
+    "section": "Cubic splines",
+    "text": "Cubic splines\nPolynomial interpolation has two failure modes even with good nodes: smoothness requirements on f, and the global coupling (moving one y_i changes p_n everywhere). Splines fix both by using low-degree piecewise polynomials glued at the knots.\nDefinition. Given knots a = x_0 &lt; x_1 &lt; \\cdots &lt; x_n = b, a cubic spline is a function s : [a, b] \\to \\mathbb{R} such that s is a cubic polynomial on each subinterval [x_i, x_{i+1}], and s \\in C^2([a, b]).\nThat’s 4n degrees of freedom (four coefficients per subinterval) and 4n - 2 constraints: interpolation at both ends of each subinterval (2n), C^1 at each interior knot (n - 1), C^2 at each interior knot (n - 1). The remaining two degrees of freedom are fixed by boundary conditions.\nThree standard choices:\n\nNatural (s''(a) = s''(b) = 0): the extrapolation beyond the endpoints is affine. Appropriate when you have no information about f'' at the endpoints.\nClamped (s'(a) = f'(a), s'(b) = f'(b)): asks for the derivative at the endpoints. Best when known.\nNot-a-knot (continuity of s''' at x_1 and x_{n-1} — i.e., x_1 and x_{n-1} are not real knots): SciPy’s default. It is the right choice when you have no endpoint information and don’t want the small bias that natural introduces.\n\nWhy cubics and not higher. Cubic splines have a variational characterisation: among all C^2 interpolants of the data, the natural cubic spline minimises \\int_a^b (s'')^2 — the discrete analogue of bending energy for a thin elastic beam (Schoenberg, 1946). Quadratic splines are only C^1; quintics overshoot more and are harder to fit without instabilities. Cubic is the sweet spot for most smooth data, and is the default in every mature library.\nimport numpy as np\nfrom scipy.interpolate import CubicSpline\n\n# Same Runge function, same 15 equispaced nodes — but now with a cubic spline\nx = np.linspace(-1.0, 1.0, 15)\ny = 1.0 / (1.0 + 25.0 * x**2)\n\ncs = CubicSpline(x, y, bc_type='natural')     # or 'not-a-knot' (default), 'clamped'\nxx = np.linspace(-1.0, 1.0, 1001)\nerr = np.max(np.abs(cs(xx) - 1.0 / (1.0 + 25.0 * xx**2)))\nprint(f\"cubic spline on 15 equispaced nodes: max err = {err:.3e}\")\n# cubic spline on 15 equispaced nodes: max err ≈ 2.5e-03\n\n# Derivatives come for free\ncs.derivative(1)(0.5)        # s'(0.5)\ncs.derivative(2)(0.5)        # s''(0.5)\n# Antiderivative too — CubicSpline is a PPoly, so .integrate(a, b) works\ncs.integrate(-1.0, 1.0)\nFor periodic data use bc_type='periodic'. For scattered 2-D data use scipy.interpolate.CloughTocher2DInterpolator; for anything higher-dimensional, use RBFInterpolator or Gaussian process regression.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "3 · Interpolation and approximation"
+    ]
+  },
+  {
+    "objectID": "lectures/03-interpolation.html#when-interpolation-fails",
+    "href": "lectures/03-interpolation.html#when-interpolation-fails",
+    "title": "3 · Interpolation and approximation",
+    "section": "When interpolation fails",
+    "text": "When interpolation fails\nFour regimes where you should not interpolate:\n\nNoisy data. Interpolation reproduces the noise. Use a least-squares polynomial fit (numpy.polynomial.polynomial.polyfit) or a smoothing spline (scipy.interpolate.UnivariateSpline with s &gt; 0 — a residual budget).\nDiscontinuities or jumps. Smooth interpolants ring on both sides. Use piecewise-constant or piecewise-linear locally, or detect the jump and interpolate the two sides separately.\nHigh dimension with scattered data. A tensor-product cubic spline in d dimensions needs O(n^d) nodes. Use radial basis functions, Gaussian process regression, or a parametric approximation.\nExtrapolation. Every method here evaluates inside the convex hull of the nodes. Outside, polynomial interpolants grow like |x|^n and cubic splines extrapolate affinely under natural or periodic conditions; neither is a trustworthy prediction.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -668,7 +812,19 @@
     "href": "lectures/03-interpolation.html#which-method-when",
     "title": "3 · Interpolation and approximation",
     "section": "Which method, when",
-    "text": "Which method, when\n\n\n\nNodes\nData quality\nReach for\n\n\n\n\nEqually spaced, few\nExact\nLagrange polynomial\n\n\nAny spacing, many\nExact\nCubic spline\n\n\nAny spacing\nNoisy\nPolynomial LS or smoothing spline\n\n\nOscillatory function\nExact\nTrigonometric (FFT) or Chebyshev",
+    "text": "Which method, when\n\n\n\n\n\n\n\n\nNodes\nData quality\nReach for\n\n\n\n\nFew, any spacing\nExact, smooth f\nLagrange polynomial (Newton or barycentric form)\n\n\nMany equispaced\nExact\nCubic spline (CubicSpline)\n\n\nAny spacing, smooth f\nExact\nChebyshev-node polynomial (if you control the node choice)\n\n\nAny spacing\nNoisy\nLeast-squares polynomial or smoothing spline\n\n\nPeriodic exact\nExact\nTrigonometric interpolation / FFT, or CubicSpline(..., bc_type='periodic')\n\n\nScattered 2-D\nExact\nCloughTocher2DInterpolator or LinearNDInterpolator\n\n\nScattered d-D, d \\ge 3\nExact\nRBFInterpolator (small n) or GP regression",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "3 · Interpolation and approximation"
+    ]
+  },
+  {
+    "objectID": "lectures/03-interpolation.html#references",
+    "href": "lectures/03-interpolation.html#references",
+    "title": "3 · Interpolation and approximation",
+    "section": "References",
+    "text": "References\n\nTrefethen, Lloyd N. Approximation Theory and Approximation Practice, extended edition. SIAM, 2019. The modern reference for polynomial and Chebyshev interpolation; Lebesgue constants, barycentric formula, and the geometric convergence picture are developed from scratch. Freely available at https://people.maths.ox.ac.uk/trefethen/ATAP/.\nBerrut, Jean-Paul & Lloyd N. Trefethen. “Barycentric Lagrange Interpolation.” SIAM Review 46(3):501–517, 2004. The standard reference for the barycentric form — stable evaluation at arbitrary degree.\nBurden, Richard L. & J. Douglas Faires. Numerical Analysis. Cengage, 10th ed. 2016. Chapter 3 covers Lagrange, Newton, splines with error bounds and worked examples at the right level for a first course.\nQuarteroni, Alfio, Riccardo Sacco & Fausto Saleri. Numerical Mathematics. Springer, 2nd ed. 2007. Chapter 8 for interpolation theory including multivariate.\nde Boor, Carl. A Practical Guide to Splines, revised ed. Springer, 2001. The reference for splines; much more than you need for a cubic, but essential if you go to higher-order or tensor-product splines.\nSciPy documentation. scipy.interpolate reference: https://docs.scipy.org/doc/scipy/reference/interpolate.html. The API we use here.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -680,7 +836,7 @@
     "href": "lectures/03-interpolation.html#next",
     "title": "3 · Interpolation and approximation",
     "section": "Next",
-    "text": "Next\n→ Lecture 4 · Numerical integration",
+    "text": "Next\n→ Lecture 4 · Numerical integration — quadrature as polynomial interpolation integrated in closed form, Gauss nodes revisited, and why adaptive quadrature usually wins.",
     "crumbs": [
       "Overview",
       "Lectures",

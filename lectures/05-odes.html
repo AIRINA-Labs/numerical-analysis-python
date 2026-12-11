@@ -6,6 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="Initial-value problems with derivation of explicit Euler stability, the four-stage classical RK4, adaptive Dormand–Prince behind scipy.integrate.solve_ivp, and implicit BDF/Radau for stiff problems illustrated on van der Pol.">
 
 <title>5 · Numerical ODEs – Numerical Analysis with Python — AIRINA Labs</title>
 <style>
@@ -535,12 +536,17 @@ window.Quarto = {
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#the-problem" id="toc-the-problem" class="nav-link active" data-scroll-target="#the-problem">The problem</a></li>
-  <li><a href="#explicit-euler" id="toc-explicit-euler" class="nav-link" data-scroll-target="#explicit-euler">Explicit Euler</a></li>
-  <li><a href="#rungekutta" id="toc-rungekutta" class="nav-link" data-scroll-target="#rungekutta">Runge–Kutta</a></li>
+  <li><a href="#what-youll-get-from-this-lecture" id="toc-what-youll-get-from-this-lecture" class="nav-link active" data-scroll-target="#what-youll-get-from-this-lecture">What you’ll get from this lecture</a></li>
+  <li><a href="#the-problem" id="toc-the-problem" class="nav-link" data-scroll-target="#the-problem">The problem</a></li>
+  <li><a href="#explicit-euler-and-the-stability-threshold" id="toc-explicit-euler-and-the-stability-threshold" class="nav-link" data-scroll-target="#explicit-euler-and-the-stability-threshold">Explicit Euler and the stability threshold</a></li>
+  <li><a href="#rungekutta-methods" id="toc-rungekutta-methods" class="nav-link" data-scroll-target="#rungekutta-methods">Runge–Kutta methods</a></li>
+  <li><a href="#adaptive-step-size-dormandprince-and-rk45" id="toc-adaptive-step-size-dormandprince-and-rk45" class="nav-link" data-scroll-target="#adaptive-step-size-dormandprince-and-rk45">Adaptive step size: Dormand–Prince and RK45</a></li>
   <li><a href="#stiff-problems" id="toc-stiff-problems" class="nav-link" data-scroll-target="#stiff-problems">Stiff problems</a></li>
-  <li><a href="#the-right-black-box" id="toc-the-right-black-box" class="nav-link" data-scroll-target="#the-right-black-box">The right black box</a></li>
-  <li><a href="#return" id="toc-return" class="nav-link" data-scroll-target="#return">Return</a></li>
+  <li><a href="#boundary-value-problems-a-brief-detour" id="toc-boundary-value-problems-a-brief-detour" class="nav-link" data-scroll-target="#boundary-value-problems-a-brief-detour">Boundary-value problems: a brief detour</a></li>
+  <li><a href="#pitfalls" id="toc-pitfalls" class="nav-link" data-scroll-target="#pitfalls">Pitfalls</a></li>
+  <li><a href="#which-method-when" id="toc-which-method-when" class="nav-link" data-scroll-target="#which-method-when">Which method, when</a></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
+  <li><a href="#next" id="toc-next" class="nav-link" data-scroll-target="#next">Next</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/AIRINA-Labs/numerical-analysis-python/edit/main/lectures/05-odes.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/AIRINA-Labs/numerical-analysis-python/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
     </div>
@@ -551,9 +557,14 @@ window.Quarto = {
 <header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../lectures/01-errors-conditioning.html">Lectures</a></li><li class="breadcrumb-item"><a href="../lectures/05-odes.html">5 · Numerical ODEs</a></li></ol></nav>
 <div class="quarto-title">
 <div class="quarto-title-block"><div><h1 class="title">5 · Numerical ODEs</h1><button type="button" class="btn code-tools-button" id="quarto-code-tools-source"><i class="bi"></i> Code</button></div></div>
-<p class="subtitle lead">Euler, Runge–Kutta, stiff systems, and the right black box</p>
+<p class="subtitle lead">Euler stability, Runge–Kutta, adaptive RK45, and when you need an implicit solver</p>
 </div>
 
+<div>
+  <div class="description">
+    Initial-value problems with derivation of explicit Euler stability, the four-stage classical RK4, adaptive Dormand–Prince behind scipy.integrate.solve_ivp, and implicit BDF/Radau for stiff problems illustrated on van der Pol.
+  </div>
+</div>
 
 
 <div class="quarto-title-meta">
@@ -568,69 +579,238 @@ window.Quarto = {
 </header>
 
 
-<div class="callout callout-style-default callout-warning callout-titled">
-<div class="callout-header d-flex align-content-center">
-<div class="callout-icon-container">
-<i class="callout-icon"></i>
-</div>
-<div class="callout-title-container flex-fill">
-<span class="screen-reader-only">Warning</span>Status
-</div>
-</div>
-<div class="callout-body-container callout-body">
-<p>Draft outline — full content to follow.</p>
-</div>
-</div>
+<section id="what-youll-get-from-this-lecture" class="level2">
+<h2 class="anchored" data-anchor-id="what-youll-get-from-this-lecture">What you’ll get from this lecture</h2>
+<p>By the end of this page you’ll be able to:</p>
+<ul>
+<li>Derive the explicit-Euler stability condition <span class="math inline">h|\lambda| \le 2</span> for the linear test equation and explain what it says about non-linear problems.</li>
+<li>Write down the four-stage classical Runge–Kutta update (RK4), quote its local and global order, and understand why order-4 is the common sweet spot.</li>
+<li>Use <code>scipy.integrate.solve_ivp</code> with its default adaptive RK45 (Dormand–Prince) and know what the embedded error estimator is doing.</li>
+<li>Recognise stiffness, switch to an implicit solver (<code>BDF</code> or <code>Radau</code>), and see on van der Pol why the explicit step count explodes while the implicit solver stays comfortable.</li>
+</ul>
+</section>
 <section id="the-problem" class="level2">
 <h2 class="anchored" data-anchor-id="the-problem">The problem</h2>
-<p>Solve the initial-value problem</p>
-<p><span class="math display">
-\dot{y}(t) = f(t, y(t)), \qquad y(t_0) = y_0,
+<p>Given <span class="math inline">f : [t_0, T] \times \mathbb{R}^d \to \mathbb{R}^d</span> and <span class="math inline">y_0 \in \mathbb{R}^d</span>, solve the <strong>initial-value problem</strong> (IVP) <span class="math display">
+\dot y(t) = f(t, y(t)), \qquad y(t_0) = y_0, \qquad t \in [t_0, T].
 </span></p>
-<p>over <span class="math inline">t \in [t_0, T]</span>.</p>
+<p>Picard–Lindelöf gives local existence and uniqueness under the usual Lipschitz hypothesis; we take this for granted. The numerics job is to approximate <span class="math inline">y</span> on a mesh <span class="math inline">t_0 &lt; t_1 &lt; \cdots &lt; t_N = T</span> with step sizes <span class="math inline">h_n = t_{n+1} - t_n</span>. Two quality dimensions matter: <strong>order of accuracy</strong> (how fast error decays as <span class="math inline">h \to 0</span>) and <strong>stability</strong> (whether error stays bounded at fixed <span class="math inline">h</span>). They are related but not the same.</p>
 </section>
-<section id="explicit-euler" class="level2">
-<h2 class="anchored" data-anchor-id="explicit-euler">Explicit Euler</h2>
-<p>Simplest possible: <span class="math inline">y_{n+1} = y_n + h f(t_n, y_n)</span>.</p>
-<ul>
-<li><strong>Order of accuracy</strong>: <span class="math inline">O(h)</span>.</li>
-<li><strong>Stability</strong>: the explicit Euler step is stable only when <span class="math inline">|1 + h \lambda| \le 1</span> for the problem’s eigenvalues <span class="math inline">\lambda</span>. For stiff systems with large negative <span class="math inline">\lambda</span>, this forces impossibly small steps.</li>
-</ul>
-<p>Use it to understand what’s going on, never in production.</p>
+<section id="explicit-euler-and-the-stability-threshold" class="level2">
+<h2 class="anchored" data-anchor-id="explicit-euler-and-the-stability-threshold">Explicit Euler and the stability threshold</h2>
+<p>The simplest method is <strong>explicit Euler</strong>: <span class="math display">
+y_{n+1} = y_n + h\, f(t_n, y_n).
+</span></p>
+<p><strong>Order.</strong> Taylor-expanding the exact solution, <span class="math display">
+y(t_{n+1}) = y(t_n) + h\, \dot y(t_n) + \tfrac{h^2}{2}\, \ddot y(t_n) + O(h^3) = y(t_n) + h\, f(t_n, y(t_n)) + O(h^2).
+</span> So the local truncation error is <span class="math inline">O(h^2)</span> per step and (accumulated over <span class="math inline">(T - t_0)/h</span> steps) the global error is <span class="math inline">O(h)</span>. First order — slow, but consistent.</p>
+<p><strong>Stability.</strong> Apply Euler to Dahlquist’s <strong>linear test equation</strong> <span class="math display">
+\dot y = \lambda y, \qquad \lambda \in \mathbb{C}, \quad \mathrm{Re}(\lambda) &lt; 0,
+</span> whose exact solution decays to <span class="math inline">0</span>. Euler gives <span class="math display">
+y_{n+1} = (1 + h\lambda)\, y_n = (1 + h\lambda)^{n+1}\, y_0.
+</span> The numerical solution decays iff <span class="math inline">|1 + h\lambda| \le 1</span>. The set <span class="math inline">\{z \in \mathbb{C} : |1 + z| \le 1\}</span> is the disc of radius <span class="math inline">1</span> centred at <span class="math inline">-1</span>, so the <strong>stability region</strong> of explicit Euler is that disc.</p>
+<p><strong>Real <span class="math inline">\lambda &lt; 0</span>.</strong> Specialising to <span class="math inline">\lambda \in \mathbb{R}_{&lt;0}</span>: <span class="math inline">|1 + h\lambda| \le 1</span> iff <span class="math inline">-2 \le h\lambda \le 0</span>, i.e. <span class="math display">
+\boxed{\quad h\, |\lambda| \;\le\; 2. \quad}
+</span> Cross this threshold and the numerical solution grows without bound even though the exact solution decays.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> explicit_euler(lam, h, N, y0<span class="op">=</span><span class="fl">1.0</span>):</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    y <span class="op">=</span> y0</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    out <span class="op">=</span> [y]</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(N):</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>        y <span class="op">=</span> y <span class="op">+</span> h <span class="op">*</span> lam <span class="op">*</span> y</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>        out.append(y)</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array(out)</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>lam <span class="op">=</span> <span class="op">-</span><span class="fl">50.0</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"h|lam|=1.5 (stable), last 3:"</span>, explicit_euler(lam, <span class="fl">0.03</span>, <span class="dv">20</span>)[<span class="op">-</span><span class="dv">3</span>:])</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="co"># h|lam|=1.5 (stable), last 3: ≈ [3.8e-06, -1.9e-06, 9.5e-07]</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"h|lam|=2.5 (unstable), last 3:"</span>, explicit_euler(lam, <span class="fl">0.05</span>, <span class="dv">20</span>)[<span class="op">-</span><span class="dv">3</span>:])</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="co"># h|lam|=2.5 (unstable), last 3: ≈ [1478, -2217, 3325]</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>At <span class="math inline">h = 0.03</span> the stability condition is satisfied with margin and the iterates decay toward zero. At <span class="math inline">h = 0.05</span> the condition fails — the iterates alternate sign and grow geometrically. Nothing is wrong with the derivation of Euler; the method simply is not stable here.</p>
+<p><strong>Non-linear implication.</strong> For a non-linear <span class="math inline">\dot y = f(t, y)</span>, linearise locally: the stability condition becomes <span class="math inline">h\, \rho(\partial f/\partial y) \le 2</span> where <span class="math inline">\rho</span> is the Jacobian’s spectral radius. Large negative eigenvalues — fast-decaying modes — bound the step even when you don’t care about resolving them. This is the stiffness picture, revisited below.</p>
 </section>
-<section id="rungekutta" class="level2">
-<h2 class="anchored" data-anchor-id="rungekutta">Runge–Kutta</h2>
-<p>RK4 is the workhorse: four function evaluations per step, order-4 accuracy, stable for most non-stiff problems.</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> rk4_step(f, t, y, h):</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    k1 <span class="op">=</span> f(t, y)</span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    k2 <span class="op">=</span> f(t <span class="op">+</span> h<span class="op">/</span><span class="dv">2</span>, y <span class="op">+</span> h<span class="op">*</span>k1<span class="op">/</span><span class="dv">2</span>)</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    k3 <span class="op">=</span> f(t <span class="op">+</span> h<span class="op">/</span><span class="dv">2</span>, y <span class="op">+</span> h<span class="op">*</span>k2<span class="op">/</span><span class="dv">2</span>)</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    k4 <span class="op">=</span> f(t <span class="op">+</span> h,   y <span class="op">+</span> h<span class="op">*</span>k3)</span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> y <span class="op">+</span> h <span class="op">*</span> (k1 <span class="op">+</span> <span class="dv">2</span><span class="op">*</span>k2 <span class="op">+</span> <span class="dv">2</span><span class="op">*</span>k3 <span class="op">+</span> k4) <span class="op">/</span> <span class="dv">6</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p><strong>Adaptive variants</strong> (Dormand–Prince, Cash–Karp) compute a higher-order “sister” estimate at little extra cost, use the difference to adapt step size. Default in scipy.</p>
+<section id="rungekutta-methods" class="level2">
+<h2 class="anchored" data-anchor-id="rungekutta-methods">Runge–Kutta methods</h2>
+<p>Explicit Euler uses one function evaluation per step. More function evaluations buy more order if they are placed wisely. A general <span class="math inline">s</span>-stage <strong>explicit Runge–Kutta</strong> method is <span class="math display">
+\begin{aligned}
+k_1 &amp;= f(t_n, y_n), \\
+k_i &amp;= f\!\left(t_n + c_i h,\; y_n + h \sum_{j=1}^{i-1} a_{ij} k_j \right), \quad i = 2, \ldots, s, \\
+y_{n+1} &amp;= y_n + h \sum_{i=1}^s b_i k_i.
+\end{aligned}
+</span> The tuple <span class="math inline">(c_i, a_{ij}, b_i)</span> is encoded in a <strong>Butcher tableau</strong>. The scheme has order <span class="math inline">p</span> if its Taylor expansion matches the exact flow through terms of order <span class="math inline">h^p</span>.</p>
+<p>Matching the exact flow at orders <span class="math inline">h, h^2, h^3, h^4</span> produces a system of <strong>order conditions</strong> on <span class="math inline">(c, A, b)</span>. For <span class="math inline">p = 4</span>, Kutta (1901) found a four-stage solution now known as <strong>classical RK4</strong>:</p>
+<p><span class="math display">
+\begin{array}{c|cccc}
+0 &amp; &amp; &amp; &amp; \\
+\tfrac{1}{2} &amp; \tfrac{1}{2} &amp; &amp; &amp; \\
+\tfrac{1}{2} &amp; 0 &amp; \tfrac{1}{2} &amp; &amp; \\
+1 &amp; 0 &amp; 0 &amp; 1 &amp; \\
+\hline
+&amp; \tfrac{1}{6} &amp; \tfrac{1}{3} &amp; \tfrac{1}{3} &amp; \tfrac{1}{6}
+\end{array}
+</span></p>
+<p>Equivalently: <span class="math display">
+\begin{aligned}
+k_1 &amp;= f(t_n, y_n), \\
+k_2 &amp;= f(t_n + h/2,\; y_n + (h/2) k_1), \\
+k_3 &amp;= f(t_n + h/2,\; y_n + (h/2) k_2), \\
+k_4 &amp;= f(t_n + h,\;\; y_n + h k_3), \\
+y_{n+1} &amp;= y_n + \tfrac{h}{6}(k_1 + 2 k_2 + 2 k_3 + k_4).
+\end{aligned}
+</span></p>
+<p><strong>Order.</strong> Local truncation error <span class="math inline">O(h^5)</span> per step; global error <span class="math inline">O(h^4)</span> over the integration interval.</p>
+<p><strong>Why order 4 is the sweet spot.</strong> Order conditions grow combinatorially: 1, 2, 4, 8, 17, 37, … for orders 1 through 6 (Butcher trees; Hairer, Nørsett &amp; Wanner 1993). Through order 4 an <span class="math inline">s</span>-stage explicit RK can achieve order <span class="math inline">s</span>; from order 5 upward, <span class="math inline">s &gt; p</span> — more evaluations per unit of order. Combined with Dormand–Prince 5(4) adaptively (below), classical RK4 remains an excellent fixed-step method for smooth non-stiff problems.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> rk4_step(f, t, y, h):</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    k1 <span class="op">=</span> f(t,         y)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    k2 <span class="op">=</span> f(t <span class="op">+</span> h <span class="op">/</span> <span class="dv">2</span>, y <span class="op">+</span> (h <span class="op">/</span> <span class="dv">2</span>) <span class="op">*</span> k1)</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    k3 <span class="op">=</span> f(t <span class="op">+</span> h <span class="op">/</span> <span class="dv">2</span>, y <span class="op">+</span> (h <span class="op">/</span> <span class="dv">2</span>) <span class="op">*</span> k2)</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    k4 <span class="op">=</span> f(t <span class="op">+</span> h,     y <span class="op">+</span> h <span class="op">*</span> k3)</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> y <span class="op">+</span> (h <span class="op">/</span> <span class="fl">6.0</span>) <span class="op">*</span> (k1 <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> k2 <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> k3 <span class="op">+</span> k4)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>Stability region.</strong> RK4’s stability function <span class="math inline">R(z) = 1 + z + z^2/2 + z^3/6 + z^4/24</span> (the degree-4 Taylor polynomial of <span class="math inline">e^z</span>) defines a region larger than Euler’s disc but still bounded. For real <span class="math inline">\lambda &lt; 0</span> the stability threshold is approximately <span class="math inline">h|\lambda| \le 2.78</span> — better than Euler but still finite. All explicit RK methods have bounded stability regions.</p>
+</section>
+<section id="adaptive-step-size-dormandprince-and-rk45" class="level2">
+<h2 class="anchored" data-anchor-id="adaptive-step-size-dormandprince-and-rk45">Adaptive step size: Dormand–Prince and RK45</h2>
+<p>For problems where <span class="math inline">f</span> varies in difficulty — sharp transitions, slow drift, periodic bursts — a fixed step size either resolves the hard parts and wastes effort on the easy parts, or saves time and misses the hard parts. <strong>Adaptive</strong> methods estimate the local error at each step and refine.</p>
+<p><strong>Embedded pair.</strong> The Dormand–Prince (DOPRI5, 1980) method uses seven stages with two different output formulas: an order-5 result <span class="math inline">y_{n+1}</span> for propagation and an order-4 result <span class="math inline">\tilde y_{n+1}</span> for error estimation. Both share the same <span class="math inline">k_i</span> — no extra function evaluations beyond the seven. The local error is estimated as <span class="math display">
+e_n \;\approx\; y_{n+1} - \tilde y_{n+1}.
+</span></p>
+<p><strong>Step-size control.</strong> Given a tolerance <span class="math inline">\tau</span>, if <span class="math inline">\|e_n\| \le \tau</span> accept the step and enlarge <span class="math inline">h</span>; otherwise reject, shrink <span class="math inline">h</span>, retry. The scaling is proportional to <span class="math inline">(\tau / \|e_n\|)^{1/5}</span> for an order-5 method (fifth-root of the error ratio), clamped to avoid wild swings.</p>
+<p><code>scipy.integrate.solve_ivp(..., method='RK45')</code> is this Dormand–Prince scheme. Tolerances are <code>rtol</code> (default <span class="math inline">10^{-3}</span>) and <code>atol</code> (default <span class="math inline">10^{-6}</span>); the step is accepted when the error component-wise satisfies <span class="math inline">|e_i| \le \texttt{atol} + \texttt{rtol} \cdot |y_i|</span>.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.integrate <span class="im">import</span> solve_ivp</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> lorenz(t, y, sigma<span class="op">=</span><span class="fl">10.0</span>, beta<span class="op">=</span><span class="fl">8.0</span><span class="op">/</span><span class="dv">3</span>, rho<span class="op">=</span><span class="fl">28.0</span>):</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    x, yv, z <span class="op">=</span> y</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> [sigma <span class="op">*</span> (yv <span class="op">-</span> x), x <span class="op">*</span> (rho <span class="op">-</span> z) <span class="op">-</span> yv, x <span class="op">*</span> yv <span class="op">-</span> beta <span class="op">*</span> z]</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>sol <span class="op">=</span> solve_ivp(lorenz, (<span class="fl">0.0</span>, <span class="fl">40.0</span>), [<span class="fl">1.0</span>, <span class="fl">1.0</span>, <span class="fl">1.0</span>],</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>                method<span class="op">=</span><span class="st">'RK45'</span>, rtol<span class="op">=</span><span class="fl">1e-8</span>, atol<span class="op">=</span><span class="fl">1e-10</span>,</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>                dense_output<span class="op">=</span><span class="va">True</span>)        <span class="co"># dense_output lets us evaluate sol.sol(t)</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"RK45 on Lorenz: success=</span><span class="sc">{</span>sol<span class="sc">.</span>success<span class="sc">}</span><span class="ss">, steps=</span><span class="sc">{</span>sol<span class="sc">.</span>t<span class="sc">.</span>size<span class="sc">}</span><span class="ss">, nfev=</span><span class="sc">{</span>sol<span class="sc">.</span>nfev<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Each step uses about six function evaluations (shared across the embedded pair).</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>Other families in <code>solve_ivp</code>.</strong> <code>DOP853</code> (Dormand–Prince, order 8 with embedded order 5) is excellent for smooth non-stiff problems at tight tolerances. <code>RK23</code> (Bogacki–Shampine order 3(2)) is a lighter option for loose tolerances.</p>
 </section>
 <section id="stiff-problems" class="level2">
 <h2 class="anchored" data-anchor-id="stiff-problems">Stiff problems</h2>
-<p>A system is <strong>stiff</strong> when it has widely separated eigenvalues — e.g., chemical kinetics with fast and slow reactions. Explicit methods need absurdly small steps to stay stable.</p>
-<p><strong>Fix</strong>: implicit methods. Backward Euler, implicit RK, BDF (<code>scipy.integrate.solve_ivp(..., method="BDF")</code>). Each step requires a nonlinear solve (hence slower per-step), but you take vastly larger steps.</p>
+<p>A system is <strong>stiff</strong> when it has characteristic time scales spanning many orders of magnitude — some modes decay far faster than the time scale you care about. Explicit methods are then step-bounded by the fastest mode (stability) even though accuracy would be happy with a much larger step.</p>
+<p><strong>Operational definition</strong> (Lambert, <em>Numerical Methods for Ordinary Differential Systems</em>, 1991): a problem is stiff when an explicit method takes “many more” steps than the required accuracy alone would suggest.</p>
+<p><strong>Archetypal example: van der Pol.</strong> The oscillator <span class="math display">
+\ddot u - \mu(1 - u^2) \dot u + u = 0
+</span> written as <span class="math inline">y = (u, \dot u)^\top</span> is <span class="math display">
+\dot y_1 = y_2, \qquad \dot y_2 = \mu (1 - y_1^2) y_2 - y_1.
+</span> For <span class="math inline">\mu \to \infty</span> the dynamics develop sharp relaxation jumps alternating with slow drifts, and the Jacobian eigenvalues range over <span class="math inline">\sim \pm \mu</span>. Explicit methods stall on the jumps.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.integrate <span class="im">import</span> solve_ivp</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> vdp(t, y, mu):</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> [y[<span class="dv">1</span>], mu <span class="op">*</span> (<span class="dv">1</span> <span class="op">-</span> y[<span class="dv">0</span>] <span class="op">**</span> <span class="dv">2</span>) <span class="op">*</span> y[<span class="dv">1</span>] <span class="op">-</span> y[<span class="dv">0</span>]]</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>mu <span class="op">=</span> <span class="fl">100.0</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>sol_rk  <span class="op">=</span> solve_ivp(vdp, (<span class="dv">0</span>, <span class="dv">500</span>), [<span class="fl">2.0</span>, <span class="fl">0.0</span>], method<span class="op">=</span><span class="st">'RK45'</span>, args<span class="op">=</span>(mu,),</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>                    rtol<span class="op">=</span><span class="fl">1e-6</span>, atol<span class="op">=</span><span class="fl">1e-9</span>)</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>sol_bdf <span class="op">=</span> solve_ivp(vdp, (<span class="dv">0</span>, <span class="dv">500</span>), [<span class="fl">2.0</span>, <span class="fl">0.0</span>], method<span class="op">=</span><span class="st">'BDF'</span>, args<span class="op">=</span>(mu,),</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>                    rtol<span class="op">=</span><span class="fl">1e-6</span>, atol<span class="op">=</span><span class="fl">1e-9</span>)</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"mu=</span><span class="sc">{</span>mu<span class="sc">}</span><span class="ss">: RK45  -&gt; </span><span class="sc">{</span>sol_rk<span class="sc">.</span>t<span class="sc">.</span>size<span class="sc">}</span><span class="ss"> accepted steps, </span><span class="sc">{</span>sol_rk<span class="sc">.</span>nfev<span class="sc">}</span><span class="ss"> f-evals"</span>)</span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"mu=</span><span class="sc">{</span>mu<span class="sc">}</span><span class="ss">: BDF   -&gt; </span><span class="sc">{</span>sol_bdf<span class="sc">.</span>t<span class="sc">.</span>size<span class="sc">}</span><span class="ss"> accepted steps, </span><span class="sc">{</span>sol_bdf<span class="sc">.</span>nfev<span class="sc">}</span><span class="ss"> f-evals"</span>)</span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="co"># mu=100.0: RK45 -&gt; 28258 accepted steps, 197192 f-evals</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a><span class="co"># mu=100.0: BDF  -&gt;  2644 accepted steps,   7903 f-evals</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>RK45 does the job but takes two orders of magnitude more function evaluations than BDF. The gap grows with <span class="math inline">\mu</span>: at <span class="math inline">\mu = 10^4</span>, RK45 stalls completely.</p>
+<p><strong>Implicit methods.</strong> The remedy is a method whose stability region covers the left half plane (<strong>A-stable</strong>). An <span class="math inline">s</span>-stage <strong>implicit RK</strong> evaluates <span class="math inline">f</span> at the unknown stages — a nonlinear system in <span class="math inline">(k_1, \ldots, k_s)</span> solved by Newton iteration at each step. More expensive per step, but step size is no longer stability-bounded.</p>
+<ul>
+<li><strong>Backward Euler</strong>: A-stable, first order, didactic.</li>
+<li><strong>BDF-<span class="math inline">p</span></strong> (Backward Differentiation Formulas): multistep implicit, variable order in <code>solve_ivp(..., method='BDF')</code>. A(<span class="math inline">\alpha</span>)-stable at high order; the de facto standard for stiff problems.</li>
+<li><strong>Radau IIA</strong>: implicit RK, A-stable and L-stable, order 5 in <code>solve_ivp(..., method='Radau')</code>. Good for very stiff systems and index-1 DAEs.</li>
+<li><strong>LSODA</strong>: ODEPACK’s auto-detecting solver (<code>method='LSODA'</code>); switches between Adams and BDF depending on observed stiffness. A safe black box when the regime is unknown.</li>
+</ul>
+<p>BDF is the default stiff choice; Radau for very stiff or DAE-like; LSODA when you want the solver to decide.</p>
 </section>
-<section id="the-right-black-box" class="level2">
-<h2 class="anchored" data-anchor-id="the-right-black-box">The right black box</h2>
-<p>For almost everything, <code>scipy.integrate.solve_ivp</code> is correct:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.integrate <span class="im">import</span> solve_ivp</span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> lorenz(t, y, sigma<span class="op">=</span><span class="dv">10</span>, beta<span class="op">=</span><span class="dv">8</span><span class="op">/</span><span class="dv">3</span>, rho<span class="op">=</span><span class="dv">28</span>):</span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    x, yv, z <span class="op">=</span> y</span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> [sigma<span class="op">*</span>(yv <span class="op">-</span> x), x<span class="op">*</span>(rho <span class="op">-</span> z) <span class="op">-</span> yv, x<span class="op">*</span>yv <span class="op">-</span> beta<span class="op">*</span>z]</span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>sol <span class="op">=</span> solve_ivp(lorenz, (<span class="dv">0</span>, <span class="dv">40</span>), y0<span class="op">=</span>[<span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">1</span>],</span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>                method<span class="op">=</span><span class="st">"RK45"</span>,  <span class="co"># or "LSODA" for auto-stiff detection</span></span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>                rtol<span class="op">=</span><span class="fl">1e-8</span>, atol<span class="op">=</span><span class="fl">1e-10</span>, dense_output<span class="op">=</span><span class="va">True</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>Methods available: <code>"RK45"</code> (Dormand–Prince, default), <code>"RK23"</code>, <code>"DOP853"</code> (high-order), <code>"Radau"</code> (stiff, implicit), <code>"BDF"</code> (stiff), <code>"LSODA"</code> (auto-switching).</p>
+<section id="boundary-value-problems-a-brief-detour" class="level2">
+<h2 class="anchored" data-anchor-id="boundary-value-problems-a-brief-detour">Boundary-value problems: a brief detour</h2>
+<p>For a two-point BVP <span class="math inline">\dot y = f(t, y)</span>, <span class="math inline">g_a(y(a)) = 0</span>, <span class="math inline">g_b(y(b)) = 0</span>, two standard approaches:</p>
+<ul>
+<li><strong>Shooting.</strong> Guess the missing initial conditions, solve the IVP from <span class="math inline">a</span> to <span class="math inline">b</span>, update by Newton on the terminal residual. Simple and effective; sensitive to the initial guess when the IVP is stiff or oscillatory.</li>
+<li><strong>Finite differences / collocation.</strong> Discretise <span class="math inline">[a, b]</span> into <span class="math inline">N</span> nodes, write the ODE as a system of nonlinear algebraic equations, solve by Newton. Robust, handles stiffness, scales to large <span class="math inline">N</span>. <code>scipy.integrate.solve_bvp</code> implements Lobatto IIIa collocation and is usually the right tool.</li>
+</ul>
 </section>
-<section id="return" class="level2">
-<h2 class="anchored" data-anchor-id="return">Return</h2>
-<p>To <a href="../index.html">course home</a> · or try <a href="../labs/01-root-finding.html">Lab 1 · Three root-finders compared</a></p>
+<section id="pitfalls" class="level2">
+<h2 class="anchored" data-anchor-id="pitfalls">Pitfalls</h2>
+<ol type="1">
+<li><strong>Treating RK45 as universally correct.</strong> On a stiff system with <span class="math inline">\mu \gtrsim 100</span> it succeeds but spends 100× a BDF solver’s work. Check <code>sol.nfev</code> after any slow solve.</li>
+<li><strong>Tolerance confusion.</strong> <code>rtol</code> and <code>atol</code> combine as <code>atol + rtol * |y|</code>. For <span class="math inline">|y| \to 0</span>, <code>atol</code> dominates. Set <code>atol</code> to the smallest value below which the component doesn’t matter.</li>
+<li><strong><code>dense_output=False</code> by default.</strong> <code>solve_ivp</code> returns only the accepted mesh. For evaluation at arbitrary <span class="math inline">t</span>, pass <code>t_eval=...</code> or <code>dense_output=True</code>.</li>
+<li><strong>Non-smooth <span class="math inline">f</span>.</strong> Discontinuities break the order conditions. Integrate in pieces using <code>events=...</code> to locate the switch.</li>
+<li><strong>Conservation laws.</strong> Explicit RK does not preserve first integrals. For long-time integration of Hamiltonian systems (Kepler, molecular dynamics), use a symplectic integrator — leapfrog / Störmer–Verlet / Yoshida. <code>solve_ivp</code> does not ship one; see Hairer, Lubich &amp; Wanner, <em>Geometric Numerical Integration</em>, 2006.</li>
+<li><strong>Silent step throttling.</strong> A stiff problem on an explicit solver can fail silently by shrinking its step to near zero. Watch <code>sol.message</code> and <code>sol.status</code>.</li>
+</ol>
+</section>
+<section id="which-method-when" class="level2">
+<h2 class="anchored" data-anchor-id="which-method-when">Which method, when</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Problem</th>
+<th>Reach for</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Smooth non-stiff IVP, general precision</td>
+<td><code>solve_ivp(..., method='RK45')</code> (default)</td>
+</tr>
+<tr class="even">
+<td>Smooth non-stiff IVP, very tight tolerance</td>
+<td><code>solve_ivp(..., method='DOP853')</code></td>
+</tr>
+<tr class="odd">
+<td>Stiff IVP, moderate precision</td>
+<td><code>solve_ivp(..., method='BDF')</code></td>
+</tr>
+<tr class="even">
+<td>Very stiff IVP or DAE-like</td>
+<td><code>solve_ivp(..., method='Radau')</code></td>
+</tr>
+<tr class="odd">
+<td>Unknown stiffness regime</td>
+<td><code>solve_ivp(..., method='LSODA')</code></td>
+</tr>
+<tr class="even">
+<td>Conservative long-time integration</td>
+<td>Symplectic integrator (external library, e.g.&nbsp;<code>scipy</code> does not ship one)</td>
+</tr>
+<tr class="odd">
+<td>Two-point boundary-value problem</td>
+<td><code>solve_bvp</code> (collocation)</td>
+</tr>
+<tr class="even">
+<td>Delay or stochastic DE</td>
+<td>External libraries (<code>jitcdde</code>, <code>sdeint</code>, <code>diffeqpy</code>)</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="references" class="level2">
+<h2 class="anchored" data-anchor-id="references">References</h2>
+<ul>
+<li><strong>Hairer, Ernst, Syvert P. Nørsett &amp; Gerhard Wanner.</strong> <em>Solving Ordinary Differential Equations I: Nonstiff Problems</em>, 2nd ed.&nbsp;Springer, 1993. The canonical reference for Runge–Kutta methods, order conditions, Butcher trees, and adaptive step-size control.</li>
+<li><strong>Hairer, Ernst &amp; Gerhard Wanner.</strong> <em>Solving Ordinary Differential Equations II: Stiff and Differential-Algebraic Problems</em>, 2nd ed.&nbsp;Springer, 1996. The companion volume on stiffness, BDF, implicit RK, and DAEs.</li>
+<li><strong>Hairer, Ernst, Christian Lubich &amp; Gerhard Wanner.</strong> <em>Geometric Numerical Integration</em>, 2nd ed.&nbsp;Springer, 2006. Symplectic and structure-preserving methods.</li>
+<li><strong>Butcher, John C.</strong> <em>Numerical Methods for Ordinary Differential Equations</em>, 3rd ed.&nbsp;Wiley, 2016. Complete treatment of RK methods from the inventor of Butcher tableaux.</li>
+<li><strong>Burden, Richard L. &amp; J. Douglas Faires.</strong> <em>Numerical Analysis</em>. Cengage, 10th ed.&nbsp;2016. Chapter 5 for an undergraduate-level treatment of RK, multistep, and stability.</li>
+<li><strong>Dormand, J. R. &amp; P. J. Prince.</strong> “A family of embedded Runge–Kutta formulae.” <em>Journal of Computational and Applied Mathematics</em>, 6(1):19–26, 1980. The original DOPRI5 paper behind <code>solve_ivp</code>’s default.</li>
+<li><strong>SciPy documentation.</strong> <code>scipy.integrate.solve_ivp</code> reference: <a href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.integrate.solve_ivp.html" class="uri">https://docs.scipy.org/doc/scipy/reference/generated/scipy.integrate.solve_ivp.html</a>.</li>
+</ul>
+</section>
+<section id="next" class="level2">
+<h2 class="anchored" data-anchor-id="next">Next</h2>
+<p>Return to the <a href="../index.html">course home</a>, or try <a href="../labs/01-root-finding.html">Lab 1 · Three root-finders compared</a> to put the first five lectures into practice.</p>
 
 
 <!-- -->
@@ -1225,77 +1405,252 @@ window.Quarto = {
       </a>
   </div>
 </nav><div class="modal fade" id="quarto-embedded-source-code-modal" tabindex="-1" aria-labelledby="quarto-embedded-source-code-modal-label" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" id="quarto-embedded-source-code-modal-label">Source Code</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "5 · Numerical ODEs"</span></span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="an">subtitle:</span><span class="co"> "Euler, Runge–Kutta, stiff systems, and the right black box"</span></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>::: {.callout-warning}</span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="fu">### Status</span></span>
-<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>Draft outline — full content to follow.</span>
-<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>:::</span>
-<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="fu">## The problem</span></span>
-<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>Solve the initial-value problem</span>
-<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>\dot{y}(t) = f(t, y(t)), \qquad y(t_0) = y_0,</span>
-<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>over $t \in <span class="co">[</span><span class="ot">t_0, T</span><span class="co">]</span>$.</span>
-<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a><span class="fu">## Explicit Euler</span></span>
-<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>Simplest possible: $y_{n+1} = y_n + h f(t_n, y_n)$.</span>
-<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Order of accuracy**: $O(h)$.</span>
-<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Stability**: the explicit Euler step is stable only when $|1 + h \lambda| \le 1$ for the problem's eigenvalues $\lambda$. For stiff systems with large negative $\lambda$, this forces impossibly small steps.</span>
-<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a>Use it to understand what's going on, never in production.</span>
-<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a><span class="fu">## Runge–Kutta</span></span>
-<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a>RK4 is the workhorse: four function evaluations per step, order-4 accuracy, stable for most non-stiff problems.</span>
-<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
-<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> rk4_step(f, t, y, h):</span>
-<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a>    k1 <span class="op">=</span> f(t, y)</span>
-<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a>    k2 <span class="op">=</span> f(t <span class="op">+</span> h<span class="op">/</span><span class="dv">2</span>, y <span class="op">+</span> h<span class="op">*</span>k1<span class="op">/</span><span class="dv">2</span>)</span>
-<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a>    k3 <span class="op">=</span> f(t <span class="op">+</span> h<span class="op">/</span><span class="dv">2</span>, y <span class="op">+</span> h<span class="op">*</span>k2<span class="op">/</span><span class="dv">2</span>)</span>
-<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a>    k4 <span class="op">=</span> f(t <span class="op">+</span> h,   y <span class="op">+</span> h<span class="op">*</span>k3)</span>
-<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> y <span class="op">+</span> h <span class="op">*</span> (k1 <span class="op">+</span> <span class="dv">2</span><span class="op">*</span>k2 <span class="op">+</span> <span class="dv">2</span><span class="op">*</span>k3 <span class="op">+</span> k4) <span class="op">/</span> <span class="dv">6</span></span>
-<span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb3-42"><a href="#cb3-42" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-43"><a href="#cb3-43" aria-hidden="true" tabindex="-1"></a>**Adaptive variants** (Dormand–Prince, Cash–Karp) compute a higher-order "sister" estimate at little extra cost, use the difference to adapt step size. Default in scipy.</span>
-<span id="cb3-44"><a href="#cb3-44" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-45"><a href="#cb3-45" aria-hidden="true" tabindex="-1"></a><span class="fu">## Stiff problems</span></span>
-<span id="cb3-46"><a href="#cb3-46" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-47"><a href="#cb3-47" aria-hidden="true" tabindex="-1"></a>A system is **stiff** when it has widely separated eigenvalues — e.g., chemical kinetics with fast and slow reactions. Explicit methods need absurdly small steps to stay stable.</span>
-<span id="cb3-48"><a href="#cb3-48" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-49"><a href="#cb3-49" aria-hidden="true" tabindex="-1"></a>**Fix**: implicit methods. Backward Euler, implicit RK, BDF (<span class="in">`scipy.integrate.solve_ivp(..., method="BDF")`</span>). Each step requires a nonlinear solve (hence slower per-step), but you take vastly larger steps.</span>
-<span id="cb3-50"><a href="#cb3-50" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-51"><a href="#cb3-51" aria-hidden="true" tabindex="-1"></a><span class="fu">## The right black box</span></span>
-<span id="cb3-52"><a href="#cb3-52" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-53"><a href="#cb3-53" aria-hidden="true" tabindex="-1"></a>For almost everything, <span class="in">`scipy.integrate.solve_ivp`</span> is correct:</span>
-<span id="cb3-54"><a href="#cb3-54" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-55"><a href="#cb3-55" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
-<span id="cb3-56"><a href="#cb3-56" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.integrate <span class="im">import</span> solve_ivp</span>
-<span id="cb3-57"><a href="#cb3-57" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-58"><a href="#cb3-58" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> lorenz(t, y, sigma<span class="op">=</span><span class="dv">10</span>, beta<span class="op">=</span><span class="dv">8</span><span class="op">/</span><span class="dv">3</span>, rho<span class="op">=</span><span class="dv">28</span>):</span>
-<span id="cb3-59"><a href="#cb3-59" aria-hidden="true" tabindex="-1"></a>    x, yv, z <span class="op">=</span> y</span>
-<span id="cb3-60"><a href="#cb3-60" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> [sigma<span class="op">*</span>(yv <span class="op">-</span> x), x<span class="op">*</span>(rho <span class="op">-</span> z) <span class="op">-</span> yv, x<span class="op">*</span>yv <span class="op">-</span> beta<span class="op">*</span>z]</span>
-<span id="cb3-61"><a href="#cb3-61" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-62"><a href="#cb3-62" aria-hidden="true" tabindex="-1"></a>sol <span class="op">=</span> solve_ivp(lorenz, (<span class="dv">0</span>, <span class="dv">40</span>), y0<span class="op">=</span>[<span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">1</span>],</span>
-<span id="cb3-63"><a href="#cb3-63" aria-hidden="true" tabindex="-1"></a>                method<span class="op">=</span><span class="st">"RK45"</span>,  <span class="co"># or "LSODA" for auto-stiff detection</span></span>
-<span id="cb3-64"><a href="#cb3-64" aria-hidden="true" tabindex="-1"></a>                rtol<span class="op">=</span><span class="fl">1e-8</span>, atol<span class="op">=</span><span class="fl">1e-10</span>, dense_output<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb3-65"><a href="#cb3-65" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb3-66"><a href="#cb3-66" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-67"><a href="#cb3-67" aria-hidden="true" tabindex="-1"></a>Methods available: <span class="in">`"RK45"`</span> (Dormand–Prince, default), <span class="in">`"RK23"`</span>, <span class="in">`"DOP853"`</span> (high-order), <span class="in">`"Radau"`</span> (stiff, implicit), <span class="in">`"BDF"`</span> (stiff), <span class="in">`"LSODA"`</span> (auto-switching).</span>
-<span id="cb3-68"><a href="#cb3-68" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-69"><a href="#cb3-69" aria-hidden="true" tabindex="-1"></a><span class="fu">## Return</span></span>
-<span id="cb3-70"><a href="#cb3-70" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-71"><a href="#cb3-71" aria-hidden="true" tabindex="-1"></a>To <span class="co">[</span><span class="ot">course home</span><span class="co">](../index.qmd)</span> · or try <span class="co">[</span><span class="ot">Lab 1 · Three root-finders compared</span><span class="co">](../labs/01-root-finding.qmd)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "5 · Numerical ODEs"</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="an">subtitle:</span><span class="co"> "Euler stability, Runge–Kutta, adaptive RK45, and when you need an implicit solver"</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="an">description:</span><span class="co"> "Initial-value problems with derivation of explicit Euler stability, the four-stage classical RK4, adaptive Dormand–Prince behind scipy.integrate.solve_ivp, and implicit BDF/Radau for stiff problems illustrated on van der Pol."</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="fu">## What you'll get from this lecture</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>By the end of this page you'll be able to:</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Derive the explicit-Euler stability condition $h|\lambda| \le 2$ for the linear test equation and explain what it says about non-linear problems.</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Write down the four-stage classical Runge–Kutta update (RK4), quote its local and global order, and understand why order-4 is the common sweet spot.</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Use <span class="in">`scipy.integrate.solve_ivp`</span> with its default adaptive RK45 (Dormand–Prince) and know what the embedded error estimator is doing.</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Recognise stiffness, switch to an implicit solver (<span class="in">`BDF`</span> or <span class="in">`Radau`</span>), and see on van der Pol why the explicit step count explodes while the implicit solver stays comfortable.</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="fu">## The problem</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>Given $f : <span class="co">[</span><span class="ot">t_0, T</span><span class="co">]</span> \times \mathbb{R}^d \to \mathbb{R}^d$ and $y_0 \in \mathbb{R}^d$, solve the **initial-value problem** (IVP)</span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>\dot y(t) = f(t, y(t)), \qquad y(t_0) = y_0, \qquad t \in <span class="co">[</span><span class="ot">t_0, T</span><span class="co">]</span>.</span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>Picard–Lindelöf gives local existence and uniqueness under the usual Lipschitz hypothesis; we take this for granted. The numerics job is to approximate $y$ on a mesh $t_0 &lt; t_1 &lt; \cdots &lt; t_N = T$ with step sizes $h_n = t_{n+1} - t_n$. Two quality dimensions matter: **order of accuracy** (how fast error decays as $h \to 0$) and **stability** (whether error stays bounded at fixed $h$). They are related but not the same.</span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a><span class="fu">## Explicit Euler and the stability threshold</span></span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a>The simplest method is **explicit Euler**:</span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a>y_{n+1} = y_n + h\, f(t_n, y_n).</span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a>**Order.** Taylor-expanding the exact solution,</span>
+<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a>y(t_{n+1}) = y(t_n) + h\, \dot y(t_n) + \tfrac{h^2}{2}\, \ddot y(t_n) + O(h^3) = y(t_n) + h\, f(t_n, y(t_n)) + O(h^2).</span>
+<span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-36"><a href="#cb5-36" aria-hidden="true" tabindex="-1"></a>So the local truncation error is $O(h^2)$ per step and (accumulated over $(T - t_0)/h$ steps) the global error is $O(h)$. First order — slow, but consistent.</span>
+<span id="cb5-37"><a href="#cb5-37" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-38"><a href="#cb5-38" aria-hidden="true" tabindex="-1"></a>**Stability.** Apply Euler to Dahlquist's **linear test equation**</span>
+<span id="cb5-39"><a href="#cb5-39" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-40"><a href="#cb5-40" aria-hidden="true" tabindex="-1"></a>\dot y = \lambda y, \qquad \lambda \in \mathbb{C}, \quad \mathrm{Re}(\lambda) &lt; 0,</span>
+<span id="cb5-41"><a href="#cb5-41" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-42"><a href="#cb5-42" aria-hidden="true" tabindex="-1"></a>whose exact solution decays to $0$. Euler gives</span>
+<span id="cb5-43"><a href="#cb5-43" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-44"><a href="#cb5-44" aria-hidden="true" tabindex="-1"></a>y_{n+1} = (1 + h\lambda)\, y_n = (1 + h\lambda)^{n+1}\, y_0.</span>
+<span id="cb5-45"><a href="#cb5-45" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-46"><a href="#cb5-46" aria-hidden="true" tabindex="-1"></a>The numerical solution decays iff $|1 + h\lambda| \le 1$. The set $<span class="sc">\{</span>z \in \mathbb{C} : |1 + z| \le 1<span class="sc">\}</span>$ is the disc of radius $1$ centred at $-1$, so the **stability region** of explicit Euler is that disc.</span>
+<span id="cb5-47"><a href="#cb5-47" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-48"><a href="#cb5-48" aria-hidden="true" tabindex="-1"></a>**Real $\lambda &lt; 0$.** Specialising to $\lambda \in \mathbb{R}_{&lt;0}$: $|1 + h\lambda| \le 1$ iff $-2 \le h\lambda \le 0$, i.e.</span>
+<span id="cb5-49"><a href="#cb5-49" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-50"><a href="#cb5-50" aria-hidden="true" tabindex="-1"></a>\boxed{\quad h\, |\lambda| \;\le\; 2. \quad}</span>
+<span id="cb5-51"><a href="#cb5-51" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-52"><a href="#cb5-52" aria-hidden="true" tabindex="-1"></a>Cross this threshold and the numerical solution grows without bound even though the exact solution decays.</span>
+<span id="cb5-53"><a href="#cb5-53" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-54"><a href="#cb5-54" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb5-55"><a href="#cb5-55" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb5-56"><a href="#cb5-56" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-57"><a href="#cb5-57" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> explicit_euler(lam, h, N, y0<span class="op">=</span><span class="fl">1.0</span>):</span>
+<span id="cb5-58"><a href="#cb5-58" aria-hidden="true" tabindex="-1"></a>    y <span class="op">=</span> y0</span>
+<span id="cb5-59"><a href="#cb5-59" aria-hidden="true" tabindex="-1"></a>    out <span class="op">=</span> [y]</span>
+<span id="cb5-60"><a href="#cb5-60" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(N):</span>
+<span id="cb5-61"><a href="#cb5-61" aria-hidden="true" tabindex="-1"></a>        y <span class="op">=</span> y <span class="op">+</span> h <span class="op">*</span> lam <span class="op">*</span> y</span>
+<span id="cb5-62"><a href="#cb5-62" aria-hidden="true" tabindex="-1"></a>        out.append(y)</span>
+<span id="cb5-63"><a href="#cb5-63" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array(out)</span>
+<span id="cb5-64"><a href="#cb5-64" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-65"><a href="#cb5-65" aria-hidden="true" tabindex="-1"></a>lam <span class="op">=</span> <span class="op">-</span><span class="fl">50.0</span></span>
+<span id="cb5-66"><a href="#cb5-66" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"h|lam|=1.5 (stable), last 3:"</span>, explicit_euler(lam, <span class="fl">0.03</span>, <span class="dv">20</span>)[<span class="op">-</span><span class="dv">3</span>:])</span>
+<span id="cb5-67"><a href="#cb5-67" aria-hidden="true" tabindex="-1"></a><span class="co"># h|lam|=1.5 (stable), last 3: ≈ [3.8e-06, -1.9e-06, 9.5e-07]</span></span>
+<span id="cb5-68"><a href="#cb5-68" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-69"><a href="#cb5-69" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"h|lam|=2.5 (unstable), last 3:"</span>, explicit_euler(lam, <span class="fl">0.05</span>, <span class="dv">20</span>)[<span class="op">-</span><span class="dv">3</span>:])</span>
+<span id="cb5-70"><a href="#cb5-70" aria-hidden="true" tabindex="-1"></a><span class="co"># h|lam|=2.5 (unstable), last 3: ≈ [1478, -2217, 3325]</span></span>
+<span id="cb5-71"><a href="#cb5-71" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb5-72"><a href="#cb5-72" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-73"><a href="#cb5-73" aria-hidden="true" tabindex="-1"></a>At $h = 0.03$ the stability condition is satisfied with margin and the iterates decay toward zero. At $h = 0.05$ the condition fails — the iterates alternate sign and grow geometrically. Nothing is wrong with the derivation of Euler; the method simply is not stable here.</span>
+<span id="cb5-74"><a href="#cb5-74" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-75"><a href="#cb5-75" aria-hidden="true" tabindex="-1"></a>**Non-linear implication.** For a non-linear $\dot y = f(t, y)$, linearise locally: the stability condition becomes $h\, \rho(\partial f/\partial y) \le 2$ where $\rho$ is the Jacobian's spectral radius. Large negative eigenvalues — fast-decaying modes — bound the step even when you don't care about resolving them. This is the stiffness picture, revisited below.</span>
+<span id="cb5-76"><a href="#cb5-76" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-77"><a href="#cb5-77" aria-hidden="true" tabindex="-1"></a><span class="fu">## Runge–Kutta methods</span></span>
+<span id="cb5-78"><a href="#cb5-78" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-79"><a href="#cb5-79" aria-hidden="true" tabindex="-1"></a>Explicit Euler uses one function evaluation per step. More function evaluations buy more order if they are placed wisely. A general $s$-stage **explicit Runge–Kutta** method is</span>
+<span id="cb5-80"><a href="#cb5-80" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-81"><a href="#cb5-81" aria-hidden="true" tabindex="-1"></a>\begin{aligned}</span>
+<span id="cb5-82"><a href="#cb5-82" aria-hidden="true" tabindex="-1"></a>k_1 &amp;= f(t_n, y_n), <span class="sc">\\</span></span>
+<span id="cb5-83"><a href="#cb5-83" aria-hidden="true" tabindex="-1"></a>k_i &amp;= f<span class="sc">\!</span>\left(t_n + c_i h,\; y_n + h \sum_{j=1}^{i-1} a_{ij} k_j \right), \quad i = 2, \ldots, s, <span class="sc">\\</span></span>
+<span id="cb5-84"><a href="#cb5-84" aria-hidden="true" tabindex="-1"></a>y_{n+1} &amp;= y_n + h \sum_{i=1}^s b_i k_i.</span>
+<span id="cb5-85"><a href="#cb5-85" aria-hidden="true" tabindex="-1"></a>\end{aligned}</span>
+<span id="cb5-86"><a href="#cb5-86" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-87"><a href="#cb5-87" aria-hidden="true" tabindex="-1"></a>The tuple $(c_i, a_{ij}, b_i)$ is encoded in a **Butcher tableau**. The scheme has order $p$ if its Taylor expansion matches the exact flow through terms of order $h^p$.</span>
+<span id="cb5-88"><a href="#cb5-88" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-89"><a href="#cb5-89" aria-hidden="true" tabindex="-1"></a>Matching the exact flow at orders $h, h^2, h^3, h^4$ produces a system of **order conditions** on $(c, A, b)$. For $p = 4$, Kutta (1901) found a four-stage solution now known as **classical RK4**:</span>
+<span id="cb5-90"><a href="#cb5-90" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-91"><a href="#cb5-91" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-92"><a href="#cb5-92" aria-hidden="true" tabindex="-1"></a>\begin{array}{c|cccc}</span>
+<span id="cb5-93"><a href="#cb5-93" aria-hidden="true" tabindex="-1"></a>0 &amp; &amp; &amp; &amp; <span class="sc">\\</span></span>
+<span id="cb5-94"><a href="#cb5-94" aria-hidden="true" tabindex="-1"></a>\tfrac{1}{2} &amp; \tfrac{1}{2} &amp; &amp; &amp; <span class="sc">\\</span></span>
+<span id="cb5-95"><a href="#cb5-95" aria-hidden="true" tabindex="-1"></a>\tfrac{1}{2} &amp; 0 &amp; \tfrac{1}{2} &amp; &amp; <span class="sc">\\</span></span>
+<span id="cb5-96"><a href="#cb5-96" aria-hidden="true" tabindex="-1"></a>1 &amp; 0 &amp; 0 &amp; 1 &amp; <span class="sc">\\</span></span>
+<span id="cb5-97"><a href="#cb5-97" aria-hidden="true" tabindex="-1"></a>\hline</span>
+<span id="cb5-98"><a href="#cb5-98" aria-hidden="true" tabindex="-1"></a> &amp; \tfrac{1}{6} &amp; \tfrac{1}{3} &amp; \tfrac{1}{3} &amp; \tfrac{1}{6}</span>
+<span id="cb5-99"><a href="#cb5-99" aria-hidden="true" tabindex="-1"></a>\end{array}</span>
+<span id="cb5-100"><a href="#cb5-100" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-101"><a href="#cb5-101" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-102"><a href="#cb5-102" aria-hidden="true" tabindex="-1"></a>Equivalently:</span>
+<span id="cb5-103"><a href="#cb5-103" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-104"><a href="#cb5-104" aria-hidden="true" tabindex="-1"></a>\begin{aligned}</span>
+<span id="cb5-105"><a href="#cb5-105" aria-hidden="true" tabindex="-1"></a>k_1 &amp;= f(t_n, y_n), <span class="sc">\\</span></span>
+<span id="cb5-106"><a href="#cb5-106" aria-hidden="true" tabindex="-1"></a>k_2 &amp;= f(t_n + h/2,\; y_n + (h/2) k_1), <span class="sc">\\</span></span>
+<span id="cb5-107"><a href="#cb5-107" aria-hidden="true" tabindex="-1"></a>k_3 &amp;= f(t_n + h/2,\; y_n + (h/2) k_2), <span class="sc">\\</span></span>
+<span id="cb5-108"><a href="#cb5-108" aria-hidden="true" tabindex="-1"></a>k_4 &amp;= f(t_n + h,\;\; y_n + h k_3), <span class="sc">\\</span></span>
+<span id="cb5-109"><a href="#cb5-109" aria-hidden="true" tabindex="-1"></a>y_{n+1} &amp;= y_n + \tfrac{h}{6}(k_1 + 2 k_2 + 2 k_3 + k_4).</span>
+<span id="cb5-110"><a href="#cb5-110" aria-hidden="true" tabindex="-1"></a>\end{aligned}</span>
+<span id="cb5-111"><a href="#cb5-111" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-112"><a href="#cb5-112" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-113"><a href="#cb5-113" aria-hidden="true" tabindex="-1"></a>**Order.** Local truncation error $O(h^5)$ per step; global error $O(h^4)$ over the integration interval.</span>
+<span id="cb5-114"><a href="#cb5-114" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-115"><a href="#cb5-115" aria-hidden="true" tabindex="-1"></a>**Why order 4 is the sweet spot.** Order conditions grow combinatorially: 1, 2, 4, 8, 17, 37, ... for orders 1 through 6 (Butcher trees; Hairer, Nørsett &amp; Wanner 1993). Through order 4 an $s$-stage explicit RK can achieve order $s$; from order 5 upward, $s &gt; p$ — more evaluations per unit of order. Combined with Dormand–Prince 5(4) adaptively (below), classical RK4 remains an excellent fixed-step method for smooth non-stiff problems.</span>
+<span id="cb5-116"><a href="#cb5-116" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-117"><a href="#cb5-117" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb5-118"><a href="#cb5-118" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> rk4_step(f, t, y, h):</span>
+<span id="cb5-119"><a href="#cb5-119" aria-hidden="true" tabindex="-1"></a>    k1 <span class="op">=</span> f(t,         y)</span>
+<span id="cb5-120"><a href="#cb5-120" aria-hidden="true" tabindex="-1"></a>    k2 <span class="op">=</span> f(t <span class="op">+</span> h <span class="op">/</span> <span class="dv">2</span>, y <span class="op">+</span> (h <span class="op">/</span> <span class="dv">2</span>) <span class="op">*</span> k1)</span>
+<span id="cb5-121"><a href="#cb5-121" aria-hidden="true" tabindex="-1"></a>    k3 <span class="op">=</span> f(t <span class="op">+</span> h <span class="op">/</span> <span class="dv">2</span>, y <span class="op">+</span> (h <span class="op">/</span> <span class="dv">2</span>) <span class="op">*</span> k2)</span>
+<span id="cb5-122"><a href="#cb5-122" aria-hidden="true" tabindex="-1"></a>    k4 <span class="op">=</span> f(t <span class="op">+</span> h,     y <span class="op">+</span> h <span class="op">*</span> k3)</span>
+<span id="cb5-123"><a href="#cb5-123" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> y <span class="op">+</span> (h <span class="op">/</span> <span class="fl">6.0</span>) <span class="op">*</span> (k1 <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> k2 <span class="op">+</span> <span class="dv">2</span> <span class="op">*</span> k3 <span class="op">+</span> k4)</span>
+<span id="cb5-124"><a href="#cb5-124" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb5-125"><a href="#cb5-125" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-126"><a href="#cb5-126" aria-hidden="true" tabindex="-1"></a>**Stability region.** RK4's stability function $R(z) = 1 + z + z^2/2 + z^3/6 + z^4/24$ (the degree-4 Taylor polynomial of $e^z$) defines a region larger than Euler's disc but still bounded. For real $\lambda &lt; 0$ the stability threshold is approximately $h|\lambda| \le 2.78$ — better than Euler but still finite. All explicit RK methods have bounded stability regions.</span>
+<span id="cb5-127"><a href="#cb5-127" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-128"><a href="#cb5-128" aria-hidden="true" tabindex="-1"></a><span class="fu">## Adaptive step size: Dormand–Prince and RK45</span></span>
+<span id="cb5-129"><a href="#cb5-129" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-130"><a href="#cb5-130" aria-hidden="true" tabindex="-1"></a>For problems where $f$ varies in difficulty — sharp transitions, slow drift, periodic bursts — a fixed step size either resolves the hard parts and wastes effort on the easy parts, or saves time and misses the hard parts. **Adaptive** methods estimate the local error at each step and refine.</span>
+<span id="cb5-131"><a href="#cb5-131" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-132"><a href="#cb5-132" aria-hidden="true" tabindex="-1"></a>**Embedded pair.** The Dormand–Prince (DOPRI5, 1980) method uses seven stages with two different output formulas: an order-5 result $y_{n+1}$ for propagation and an order-4 result $\tilde y_{n+1}$ for error estimation. Both share the same $k_i$ — no extra function evaluations beyond the seven. The local error is estimated as</span>
+<span id="cb5-133"><a href="#cb5-133" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-134"><a href="#cb5-134" aria-hidden="true" tabindex="-1"></a>e_n \;\approx\; y_{n+1} - \tilde y_{n+1}.</span>
+<span id="cb5-135"><a href="#cb5-135" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-136"><a href="#cb5-136" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-137"><a href="#cb5-137" aria-hidden="true" tabindex="-1"></a>**Step-size control.** Given a tolerance $\tau$, if $<span class="sc">\|</span>e_n<span class="sc">\|</span> \le \tau$ accept the step and enlarge $h$; otherwise reject, shrink $h$, retry. The scaling is proportional to $(\tau / <span class="sc">\|</span>e_n<span class="sc">\|</span>)^{1/5}$ for an order-5 method (fifth-root of the error ratio), clamped to avoid wild swings.</span>
+<span id="cb5-138"><a href="#cb5-138" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-139"><a href="#cb5-139" aria-hidden="true" tabindex="-1"></a><span class="in">`scipy.integrate.solve_ivp(..., method='RK45')`</span> is this Dormand–Prince scheme. Tolerances are <span class="in">`rtol`</span> (default $10^{-3}$) and <span class="in">`atol`</span> (default $10^{-6}$); the step is accepted when the error component-wise satisfies $|e_i| \le \texttt{atol} + \texttt{rtol} \cdot |y_i|$.</span>
+<span id="cb5-140"><a href="#cb5-140" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-141"><a href="#cb5-141" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb5-142"><a href="#cb5-142" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb5-143"><a href="#cb5-143" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.integrate <span class="im">import</span> solve_ivp</span>
+<span id="cb5-144"><a href="#cb5-144" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-145"><a href="#cb5-145" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> lorenz(t, y, sigma<span class="op">=</span><span class="fl">10.0</span>, beta<span class="op">=</span><span class="fl">8.0</span><span class="op">/</span><span class="dv">3</span>, rho<span class="op">=</span><span class="fl">28.0</span>):</span>
+<span id="cb5-146"><a href="#cb5-146" aria-hidden="true" tabindex="-1"></a>    x, yv, z <span class="op">=</span> y</span>
+<span id="cb5-147"><a href="#cb5-147" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> [sigma <span class="op">*</span> (yv <span class="op">-</span> x), x <span class="op">*</span> (rho <span class="op">-</span> z) <span class="op">-</span> yv, x <span class="op">*</span> yv <span class="op">-</span> beta <span class="op">*</span> z]</span>
+<span id="cb5-148"><a href="#cb5-148" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-149"><a href="#cb5-149" aria-hidden="true" tabindex="-1"></a>sol <span class="op">=</span> solve_ivp(lorenz, (<span class="fl">0.0</span>, <span class="fl">40.0</span>), [<span class="fl">1.0</span>, <span class="fl">1.0</span>, <span class="fl">1.0</span>],</span>
+<span id="cb5-150"><a href="#cb5-150" aria-hidden="true" tabindex="-1"></a>                method<span class="op">=</span><span class="st">'RK45'</span>, rtol<span class="op">=</span><span class="fl">1e-8</span>, atol<span class="op">=</span><span class="fl">1e-10</span>,</span>
+<span id="cb5-151"><a href="#cb5-151" aria-hidden="true" tabindex="-1"></a>                dense_output<span class="op">=</span><span class="va">True</span>)        <span class="co"># dense_output lets us evaluate sol.sol(t)</span></span>
+<span id="cb5-152"><a href="#cb5-152" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-153"><a href="#cb5-153" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"RK45 on Lorenz: success=</span><span class="sc">{</span>sol<span class="sc">.</span>success<span class="sc">}</span><span class="ss">, steps=</span><span class="sc">{</span>sol<span class="sc">.</span>t<span class="sc">.</span>size<span class="sc">}</span><span class="ss">, nfev=</span><span class="sc">{</span>sol<span class="sc">.</span>nfev<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb5-154"><a href="#cb5-154" aria-hidden="true" tabindex="-1"></a><span class="co"># Each step uses about six function evaluations (shared across the embedded pair).</span></span>
+<span id="cb5-155"><a href="#cb5-155" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb5-156"><a href="#cb5-156" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-157"><a href="#cb5-157" aria-hidden="true" tabindex="-1"></a>**Other families in `solve_ivp`.** <span class="in">`DOP853`</span> (Dormand–Prince, order 8 with embedded order 5) is excellent for smooth non-stiff problems at tight tolerances. <span class="in">`RK23`</span> (Bogacki–Shampine order 3(2)) is a lighter option for loose tolerances.</span>
+<span id="cb5-158"><a href="#cb5-158" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-159"><a href="#cb5-159" aria-hidden="true" tabindex="-1"></a><span class="fu">## Stiff problems</span></span>
+<span id="cb5-160"><a href="#cb5-160" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-161"><a href="#cb5-161" aria-hidden="true" tabindex="-1"></a>A system is **stiff** when it has characteristic time scales spanning many orders of magnitude — some modes decay far faster than the time scale you care about. Explicit methods are then step-bounded by the fastest mode (stability) even though accuracy would be happy with a much larger step.</span>
+<span id="cb5-162"><a href="#cb5-162" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-163"><a href="#cb5-163" aria-hidden="true" tabindex="-1"></a>**Operational definition** (Lambert, *Numerical Methods for Ordinary Differential Systems*, 1991): a problem is stiff when an explicit method takes "many more" steps than the required accuracy alone would suggest.</span>
+<span id="cb5-164"><a href="#cb5-164" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-165"><a href="#cb5-165" aria-hidden="true" tabindex="-1"></a>**Archetypal example: van der Pol.** The oscillator</span>
+<span id="cb5-166"><a href="#cb5-166" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-167"><a href="#cb5-167" aria-hidden="true" tabindex="-1"></a>\ddot u - \mu(1 - u^2) \dot u + u = 0</span>
+<span id="cb5-168"><a href="#cb5-168" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-169"><a href="#cb5-169" aria-hidden="true" tabindex="-1"></a>written as $y = (u, \dot u)^\top$ is</span>
+<span id="cb5-170"><a href="#cb5-170" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-171"><a href="#cb5-171" aria-hidden="true" tabindex="-1"></a>\dot y_1 = y_2, \qquad \dot y_2 = \mu (1 - y_1^2) y_2 - y_1.</span>
+<span id="cb5-172"><a href="#cb5-172" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb5-173"><a href="#cb5-173" aria-hidden="true" tabindex="-1"></a>For $\mu \to \infty$ the dynamics develop sharp relaxation jumps alternating with slow drifts, and the Jacobian eigenvalues range over $\sim \pm \mu$. Explicit methods stall on the jumps.</span>
+<span id="cb5-174"><a href="#cb5-174" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-175"><a href="#cb5-175" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb5-176"><a href="#cb5-176" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb5-177"><a href="#cb5-177" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.integrate <span class="im">import</span> solve_ivp</span>
+<span id="cb5-178"><a href="#cb5-178" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-179"><a href="#cb5-179" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> vdp(t, y, mu):</span>
+<span id="cb5-180"><a href="#cb5-180" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> [y[<span class="dv">1</span>], mu <span class="op">*</span> (<span class="dv">1</span> <span class="op">-</span> y[<span class="dv">0</span>] <span class="op">**</span> <span class="dv">2</span>) <span class="op">*</span> y[<span class="dv">1</span>] <span class="op">-</span> y[<span class="dv">0</span>]]</span>
+<span id="cb5-181"><a href="#cb5-181" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-182"><a href="#cb5-182" aria-hidden="true" tabindex="-1"></a>mu <span class="op">=</span> <span class="fl">100.0</span></span>
+<span id="cb5-183"><a href="#cb5-183" aria-hidden="true" tabindex="-1"></a>sol_rk  <span class="op">=</span> solve_ivp(vdp, (<span class="dv">0</span>, <span class="dv">500</span>), [<span class="fl">2.0</span>, <span class="fl">0.0</span>], method<span class="op">=</span><span class="st">'RK45'</span>, args<span class="op">=</span>(mu,),</span>
+<span id="cb5-184"><a href="#cb5-184" aria-hidden="true" tabindex="-1"></a>                    rtol<span class="op">=</span><span class="fl">1e-6</span>, atol<span class="op">=</span><span class="fl">1e-9</span>)</span>
+<span id="cb5-185"><a href="#cb5-185" aria-hidden="true" tabindex="-1"></a>sol_bdf <span class="op">=</span> solve_ivp(vdp, (<span class="dv">0</span>, <span class="dv">500</span>), [<span class="fl">2.0</span>, <span class="fl">0.0</span>], method<span class="op">=</span><span class="st">'BDF'</span>, args<span class="op">=</span>(mu,),</span>
+<span id="cb5-186"><a href="#cb5-186" aria-hidden="true" tabindex="-1"></a>                    rtol<span class="op">=</span><span class="fl">1e-6</span>, atol<span class="op">=</span><span class="fl">1e-9</span>)</span>
+<span id="cb5-187"><a href="#cb5-187" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-188"><a href="#cb5-188" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"mu=</span><span class="sc">{</span>mu<span class="sc">}</span><span class="ss">: RK45  -&gt; </span><span class="sc">{</span>sol_rk<span class="sc">.</span>t<span class="sc">.</span>size<span class="sc">}</span><span class="ss"> accepted steps, </span><span class="sc">{</span>sol_rk<span class="sc">.</span>nfev<span class="sc">}</span><span class="ss"> f-evals"</span>)</span>
+<span id="cb5-189"><a href="#cb5-189" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"mu=</span><span class="sc">{</span>mu<span class="sc">}</span><span class="ss">: BDF   -&gt; </span><span class="sc">{</span>sol_bdf<span class="sc">.</span>t<span class="sc">.</span>size<span class="sc">}</span><span class="ss"> accepted steps, </span><span class="sc">{</span>sol_bdf<span class="sc">.</span>nfev<span class="sc">}</span><span class="ss"> f-evals"</span>)</span>
+<span id="cb5-190"><a href="#cb5-190" aria-hidden="true" tabindex="-1"></a><span class="co"># mu=100.0: RK45 -&gt; 28258 accepted steps, 197192 f-evals</span></span>
+<span id="cb5-191"><a href="#cb5-191" aria-hidden="true" tabindex="-1"></a><span class="co"># mu=100.0: BDF  -&gt;  2644 accepted steps,   7903 f-evals</span></span>
+<span id="cb5-192"><a href="#cb5-192" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb5-193"><a href="#cb5-193" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-194"><a href="#cb5-194" aria-hidden="true" tabindex="-1"></a>RK45 does the job but takes two orders of magnitude more function evaluations than BDF. The gap grows with $\mu$: at $\mu = 10^4$, RK45 stalls completely.</span>
+<span id="cb5-195"><a href="#cb5-195" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-196"><a href="#cb5-196" aria-hidden="true" tabindex="-1"></a>**Implicit methods.** The remedy is a method whose stability region covers the left half plane (**A-stable**). An $s$-stage **implicit RK** evaluates $f$ at the unknown stages — a nonlinear system in $(k_1, \ldots, k_s)$ solved by Newton iteration at each step. More expensive per step, but step size is no longer stability-bounded.</span>
+<span id="cb5-197"><a href="#cb5-197" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-198"><a href="#cb5-198" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Backward Euler**: A-stable, first order, didactic.</span>
+<span id="cb5-199"><a href="#cb5-199" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**BDF-$p$** (Backward Differentiation Formulas): multistep implicit, variable order in <span class="in">`solve_ivp(..., method='BDF')`</span>. A($\alpha$)-stable at high order; the de facto standard for stiff problems.</span>
+<span id="cb5-200"><a href="#cb5-200" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Radau IIA**: implicit RK, A-stable and L-stable, order 5 in <span class="in">`solve_ivp(..., method='Radau')`</span>. Good for very stiff systems and index-1 DAEs.</span>
+<span id="cb5-201"><a href="#cb5-201" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**LSODA**: ODEPACK's auto-detecting solver (<span class="in">`method='LSODA'`</span>); switches between Adams and BDF depending on observed stiffness. A safe black box when the regime is unknown.</span>
+<span id="cb5-202"><a href="#cb5-202" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-203"><a href="#cb5-203" aria-hidden="true" tabindex="-1"></a>BDF is the default stiff choice; Radau for very stiff or DAE-like; LSODA when you want the solver to decide.</span>
+<span id="cb5-204"><a href="#cb5-204" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-205"><a href="#cb5-205" aria-hidden="true" tabindex="-1"></a><span class="fu">## Boundary-value problems: a brief detour</span></span>
+<span id="cb5-206"><a href="#cb5-206" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-207"><a href="#cb5-207" aria-hidden="true" tabindex="-1"></a>For a two-point BVP $\dot y = f(t, y)$, $g_a(y(a)) = 0$, $g_b(y(b)) = 0$, two standard approaches:</span>
+<span id="cb5-208"><a href="#cb5-208" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-209"><a href="#cb5-209" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Shooting.** Guess the missing initial conditions, solve the IVP from $a$ to $b$, update by Newton on the terminal residual. Simple and effective; sensitive to the initial guess when the IVP is stiff or oscillatory.</span>
+<span id="cb5-210"><a href="#cb5-210" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Finite differences / collocation.** Discretise $<span class="co">[</span><span class="ot">a, b</span><span class="co">]</span>$ into $N$ nodes, write the ODE as a system of nonlinear algebraic equations, solve by Newton. Robust, handles stiffness, scales to large $N$. <span class="in">`scipy.integrate.solve_bvp`</span> implements Lobatto IIIa collocation and is usually the right tool.</span>
+<span id="cb5-211"><a href="#cb5-211" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-212"><a href="#cb5-212" aria-hidden="true" tabindex="-1"></a><span class="fu">## Pitfalls</span></span>
+<span id="cb5-213"><a href="#cb5-213" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-214"><a href="#cb5-214" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>**Treating RK45 as universally correct.** On a stiff system with $\mu \gtrsim 100$ it succeeds but spends 100× a BDF solver's work. Check <span class="in">`sol.nfev`</span> after any slow solve.</span>
+<span id="cb5-215"><a href="#cb5-215" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>**Tolerance confusion.** <span class="in">`rtol`</span> and <span class="in">`atol`</span> combine as <span class="in">`atol + rtol * |y|`</span>. For $|y| \to 0$, <span class="in">`atol`</span> dominates. Set <span class="in">`atol`</span> to the smallest value below which the component doesn't matter.</span>
+<span id="cb5-216"><a href="#cb5-216" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>**`dense_output=False` by default.** <span class="in">`solve_ivp`</span> returns only the accepted mesh. For evaluation at arbitrary $t$, pass <span class="in">`t_eval=...`</span> or <span class="in">`dense_output=True`</span>.</span>
+<span id="cb5-217"><a href="#cb5-217" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span>**Non-smooth $f$.** Discontinuities break the order conditions. Integrate in pieces using <span class="in">`events=...`</span> to locate the switch.</span>
+<span id="cb5-218"><a href="#cb5-218" aria-hidden="true" tabindex="-1"></a><span class="ss">5. </span>**Conservation laws.** Explicit RK does not preserve first integrals. For long-time integration of Hamiltonian systems (Kepler, molecular dynamics), use a symplectic integrator — leapfrog / Störmer–Verlet / Yoshida. <span class="in">`solve_ivp`</span> does not ship one; see Hairer, Lubich &amp; Wanner, *Geometric Numerical Integration*, 2006.</span>
+<span id="cb5-219"><a href="#cb5-219" aria-hidden="true" tabindex="-1"></a><span class="ss">6. </span>**Silent step throttling.** A stiff problem on an explicit solver can fail silently by shrinking its step to near zero. Watch <span class="in">`sol.message`</span> and <span class="in">`sol.status`</span>.</span>
+<span id="cb5-220"><a href="#cb5-220" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-221"><a href="#cb5-221" aria-hidden="true" tabindex="-1"></a><span class="fu">## Which method, when</span></span>
+<span id="cb5-222"><a href="#cb5-222" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-223"><a href="#cb5-223" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Problem <span class="pp">|</span> Reach for <span class="pp">|</span></span>
+<span id="cb5-224"><a href="#cb5-224" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|</span></span>
+<span id="cb5-225"><a href="#cb5-225" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Smooth non-stiff IVP, general precision <span class="pp">|</span> <span class="in">`solve_ivp(..., method='RK45')`</span> (default) <span class="pp">|</span></span>
+<span id="cb5-226"><a href="#cb5-226" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Smooth non-stiff IVP, very tight tolerance <span class="pp">|</span> <span class="in">`solve_ivp(..., method='DOP853')`</span> <span class="pp">|</span></span>
+<span id="cb5-227"><a href="#cb5-227" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Stiff IVP, moderate precision <span class="pp">|</span> <span class="in">`solve_ivp(..., method='BDF')`</span> <span class="pp">|</span></span>
+<span id="cb5-228"><a href="#cb5-228" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Very stiff IVP or DAE-like <span class="pp">|</span> <span class="in">`solve_ivp(..., method='Radau')`</span> <span class="pp">|</span></span>
+<span id="cb5-229"><a href="#cb5-229" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Unknown stiffness regime <span class="pp">|</span> <span class="in">`solve_ivp(..., method='LSODA')`</span> <span class="pp">|</span></span>
+<span id="cb5-230"><a href="#cb5-230" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Conservative long-time integration <span class="pp">|</span> Symplectic integrator (external library, e.g. <span class="in">`scipy`</span> does not ship one) <span class="pp">|</span></span>
+<span id="cb5-231"><a href="#cb5-231" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Two-point boundary-value problem <span class="pp">|</span> <span class="in">`solve_bvp`</span> (collocation) <span class="pp">|</span></span>
+<span id="cb5-232"><a href="#cb5-232" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Delay or stochastic DE <span class="pp">|</span> External libraries (<span class="in">`jitcdde`</span>, <span class="in">`sdeint`</span>, <span class="in">`diffeqpy`</span>) <span class="pp">|</span></span>
+<span id="cb5-233"><a href="#cb5-233" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-234"><a href="#cb5-234" aria-hidden="true" tabindex="-1"></a><span class="fu">## References</span></span>
+<span id="cb5-235"><a href="#cb5-235" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-236"><a href="#cb5-236" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Hairer, Ernst, Syvert P. Nørsett &amp; Gerhard Wanner.** *Solving Ordinary Differential Equations I: Nonstiff Problems*, 2nd ed. Springer, 1993. The canonical reference for Runge–Kutta methods, order conditions, Butcher trees, and adaptive step-size control.</span>
+<span id="cb5-237"><a href="#cb5-237" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Hairer, Ernst &amp; Gerhard Wanner.** *Solving Ordinary Differential Equations II: Stiff and Differential-Algebraic Problems*, 2nd ed. Springer, 1996. The companion volume on stiffness, BDF, implicit RK, and DAEs.</span>
+<span id="cb5-238"><a href="#cb5-238" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Hairer, Ernst, Christian Lubich &amp; Gerhard Wanner.** *Geometric Numerical Integration*, 2nd ed. Springer, 2006. Symplectic and structure-preserving methods.</span>
+<span id="cb5-239"><a href="#cb5-239" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Butcher, John C.** *Numerical Methods for Ordinary Differential Equations*, 3rd ed. Wiley, 2016. Complete treatment of RK methods from the inventor of Butcher tableaux.</span>
+<span id="cb5-240"><a href="#cb5-240" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Burden, Richard L. &amp; J. Douglas Faires.** *Numerical Analysis*. Cengage, 10th ed. 2016. Chapter 5 for an undergraduate-level treatment of RK, multistep, and stability.</span>
+<span id="cb5-241"><a href="#cb5-241" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Dormand, J. R. &amp; P. J. Prince.** "A family of embedded Runge–Kutta formulae." *Journal of Computational and Applied Mathematics*, 6(1):19–26, 1980. The original DOPRI5 paper behind <span class="in">`solve_ivp`</span>'s default.</span>
+<span id="cb5-242"><a href="#cb5-242" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**SciPy documentation.** <span class="in">`scipy.integrate.solve_ivp`</span> reference: <span class="ot">&lt;https://docs.scipy.org/doc/scipy/reference/generated/scipy.integrate.solve_ivp.html&gt;</span>.</span>
+<span id="cb5-243"><a href="#cb5-243" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-244"><a href="#cb5-244" aria-hidden="true" tabindex="-1"></a><span class="fu">## Next</span></span>
+<span id="cb5-245"><a href="#cb5-245" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-246"><a href="#cb5-246" aria-hidden="true" tabindex="-1"></a>Return to the <span class="co">[</span><span class="ot">course home</span><span class="co">](../index.qmd)</span>, or try <span class="co">[</span><span class="ot">Lab 1 · Three root-finders compared</span><span class="co">](../labs/01-root-finding.qmd)</span> to put the first five lectures into practice.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->
 <footer class="footer">

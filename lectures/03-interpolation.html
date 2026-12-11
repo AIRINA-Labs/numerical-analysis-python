@@ -6,6 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="Polynomial interpolation with error bounds, Runge’s phenomenon on equispaced nodes, Chebyshev nodes with their logarithmic Lebesgue constant, cubic splines in SciPy, and the line between interpolation and approximation.">
 
 <title>3 · Interpolation and approximation – Numerical Analysis with Python — AIRINA Labs</title>
 <style>
@@ -535,11 +536,15 @@ window.Quarto = {
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#two-different-problems-with-the-same-name" id="toc-two-different-problems-with-the-same-name" class="nav-link active" data-scroll-target="#two-different-problems-with-the-same-name">Two different problems with the same name</a></li>
-  <li><a href="#polynomial-interpolation" id="toc-polynomial-interpolation" class="nav-link" data-scroll-target="#polynomial-interpolation">Polynomial interpolation</a></li>
-  <li><a href="#splines" id="toc-splines" class="nav-link" data-scroll-target="#splines">Splines</a></li>
-  <li><a href="#least-squares-approximation" id="toc-least-squares-approximation" class="nav-link" data-scroll-target="#least-squares-approximation">Least-squares approximation</a></li>
+  <li><a href="#what-youll-get-from-this-lecture" id="toc-what-youll-get-from-this-lecture" class="nav-link active" data-scroll-target="#what-youll-get-from-this-lecture">What you’ll get from this lecture</a></li>
+  <li><a href="#two-different-problems-with-the-same-name" id="toc-two-different-problems-with-the-same-name" class="nav-link" data-scroll-target="#two-different-problems-with-the-same-name">Two different problems with the same name</a></li>
+  <li><a href="#polynomial-interpolation-existence-and-the-lagrange-form" id="toc-polynomial-interpolation-existence-and-the-lagrange-form" class="nav-link" data-scroll-target="#polynomial-interpolation-existence-and-the-lagrange-form">Polynomial interpolation: existence and the Lagrange form</a></li>
+  <li><a href="#runges-phenomenon" id="toc-runges-phenomenon" class="nav-link" data-scroll-target="#runges-phenomenon">Runge’s phenomenon</a></li>
+  <li><a href="#chebyshev-nodes" id="toc-chebyshev-nodes" class="nav-link" data-scroll-target="#chebyshev-nodes">Chebyshev nodes</a></li>
+  <li><a href="#cubic-splines" id="toc-cubic-splines" class="nav-link" data-scroll-target="#cubic-splines">Cubic splines</a></li>
+  <li><a href="#when-interpolation-fails" id="toc-when-interpolation-fails" class="nav-link" data-scroll-target="#when-interpolation-fails">When interpolation fails</a></li>
   <li><a href="#which-method-when" id="toc-which-method-when" class="nav-link" data-scroll-target="#which-method-when">Which method, when</a></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
   <li><a href="#next" id="toc-next" class="nav-link" data-scroll-target="#next">Next</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/AIRINA-Labs/numerical-analysis-python/edit/main/lectures/03-interpolation.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/AIRINA-Labs/numerical-analysis-python/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
@@ -551,9 +556,14 @@ window.Quarto = {
 <header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../lectures/01-errors-conditioning.html">Lectures</a></li><li class="breadcrumb-item"><a href="../lectures/03-interpolation.html">3 · Interpolation and approximation</a></li></ol></nav>
 <div class="quarto-title">
 <div class="quarto-title-block"><div><h1 class="title">3 · Interpolation and approximation</h1><button type="button" class="btn code-tools-button" id="quarto-code-tools-source"><i class="bi"></i> Code</button></div></div>
-<p class="subtitle lead">From discrete samples back to a continuous function</p>
+<p class="subtitle lead">Polynomials, Chebyshev nodes, cubic splines — and when interpolation is the wrong tool</p>
 </div>
 
+<div>
+  <div class="description">
+    Polynomial interpolation with error bounds, Runge’s phenomenon on equispaced nodes, Chebyshev nodes with their logarithmic Lebesgue constant, cubic splines in SciPy, and the line between interpolation and approximation.
+  </div>
+</div>
 
 
 <div class="quarto-title-meta">
@@ -568,51 +578,136 @@ window.Quarto = {
 </header>
 
 
-<div class="callout callout-style-default callout-warning callout-titled">
-<div class="callout-header d-flex align-content-center">
-<div class="callout-icon-container">
-<i class="callout-icon"></i>
-</div>
-<div class="callout-title-container flex-fill">
-<span class="screen-reader-only">Warning</span>Status
-</div>
-</div>
-<div class="callout-body-container callout-body">
-<p>Draft outline — full content to follow.</p>
-</div>
-</div>
+<section id="what-youll-get-from-this-lecture" class="level2">
+<h2 class="anchored" data-anchor-id="what-youll-get-from-this-lecture">What you’ll get from this lecture</h2>
+<p>By the end of this page you’ll be able to:</p>
+<ul>
+<li>State the Lagrange interpolation error formula and use it to bound <span class="math inline">\|f - p_n\|_\infty</span> for a smooth <span class="math inline">f</span>.</li>
+<li>Explain Runge’s phenomenon on equispaced nodes via the Lebesgue constant, and switch to Chebyshev nodes when it matters.</li>
+<li>Use <code>scipy.interpolate.CubicSpline</code> and pick a boundary condition (natural / clamped / not-a-knot) that fits the problem.</li>
+<li>Recognise when interpolation is the wrong tool — noisy data, discontinuities, or data on a scattered high-dimensional grid — and pick an approximation method instead.</li>
+</ul>
+</section>
 <section id="two-different-problems-with-the-same-name" class="level2">
 <h2 class="anchored" data-anchor-id="two-different-problems-with-the-same-name">Two different problems with the same name</h2>
+<p>Given sample points <span class="math inline">(x_i, y_i)_{i=0}^n</span>, there are two reconstructions you might want:</p>
 <ul>
-<li><strong>Interpolation</strong>: given <span class="math inline">(x_i, y_i)</span>, find a function <span class="math inline">g</span> with <span class="math inline">g(x_i) = y_i</span> exactly at every node. Nodes are sacred.</li>
-<li><strong>Approximation</strong>: given <span class="math inline">(x_i, y_i)</span> possibly noisy, find a function <span class="math inline">g</span> close to the data in some average sense. Nodes are negotiable.</li>
+<li><strong>Interpolation.</strong> Find <span class="math inline">g</span> with <span class="math inline">g(x_i) = y_i</span> exactly. The nodes are sacred; you believe the samples.</li>
+<li><strong>Approximation.</strong> Find <span class="math inline">g</span> close to the data on average. The nodes are negotiable; you expect noise.</li>
 </ul>
-<p>Choose interpolation when nodes are exact (grid points of a PDE solver). Choose approximation when nodes have noise (measurements, observations).</p>
+<p>Pick interpolation for exact samples (PDE grid points, lookup tables, geometry control points). Pick approximation for measurements. Interpolating noisy data with a high-degree polynomial is one of the most common ways to ship a pretty-looking numerical disaster.</p>
 </section>
-<section id="polynomial-interpolation" class="level2">
-<h2 class="anchored" data-anchor-id="polynomial-interpolation">Polynomial interpolation</h2>
-<p>Lagrange form: a unique polynomial of degree <span class="math inline">\le n</span> passes through <span class="math inline">n+1</span> nodes.</p>
-<p><span class="math display">
-p(x) = \sum_{i=0}^n y_i \prod_{j \ne i} \frac{x - x_j}{x_i - x_j}.
-</span></p>
-<p><strong>Runge’s phenomenon</strong>: for equally spaced nodes on a wide interval, high-degree polynomials oscillate wildly near the endpoints. Mitigation: use <strong>Chebyshev nodes</strong> (clustered near endpoints) or go to splines.</p>
+<section id="polynomial-interpolation-existence-and-the-lagrange-form" class="level2">
+<h2 class="anchored" data-anchor-id="polynomial-interpolation-existence-and-the-lagrange-form">Polynomial interpolation: existence and the Lagrange form</h2>
+<p><strong>Theorem (Unisolvence).</strong> Let <span class="math inline">x_0, \ldots, x_n</span> be <span class="math inline">n+1</span> distinct real numbers and let <span class="math inline">y_0, \ldots, y_n \in \mathbb{R}</span>. There exists a unique polynomial <span class="math inline">p_n</span> of degree <span class="math inline">\le n</span> with <span class="math inline">p_n(x_i) = y_i</span> for every <span class="math inline">i</span>.</p>
+<p><strong>Proof sketch.</strong> Existence is by construction (Lagrange form, below). Uniqueness follows because the difference of two interpolants has <span class="math inline">n+1</span> zeros and degree <span class="math inline">\le n</span>, hence is identically zero. <span class="math inline">\blacksquare</span></p>
+<p><strong>Lagrange form.</strong> Define the cardinal polynomials <span class="math display">
+\ell_i(x) = \prod_{\substack{j=0 \\ j \ne i}}^n \frac{x - x_j}{x_i - x_j}, \qquad \ell_i(x_j) = \delta_{ij}.
+</span> Then <span class="math inline">p_n(x) = \sum_{i=0}^n y_i\,\ell_i(x)</span>. It is a correct way to write the answer and a bad way to evaluate it. The <strong>Newton form</strong> with divided differences is <span class="math inline">O(n)</span> to update when a node is added, and the <strong>barycentric form</strong> (Berrut &amp; Trefethen, <em>SIAM Review</em> 46, 2004) is numerically stable at any degree.</p>
+<p><strong>Error formula.</strong> If <span class="math inline">f \in C^{n+1}([a,b])</span> and <span class="math inline">p_n</span> interpolates <span class="math inline">f</span> at distinct nodes <span class="math inline">x_0, \ldots, x_n \in [a,b]</span>, then for every <span class="math inline">x \in [a,b]</span> there is <span class="math inline">\xi = \xi(x) \in (a,b)</span> with <span class="math display">
+f(x) - p_n(x) \;=\; \frac{f^{(n+1)}(\xi)}{(n+1)!} \, \omega_n(x), \qquad \omega_n(x) = \prod_{i=0}^n (x - x_i).
+</span> Two factors control the error: the smoothness of <span class="math inline">f</span> through <span class="math inline">f^{(n+1)}</span>, and the <strong>node polynomial</strong> <span class="math inline">\omega_n</span> which depends only on the node layout. Choosing nodes to minimise <span class="math inline">\|\omega_n\|_\infty</span> is the whole story behind Chebyshev nodes.</p>
+</section>
+<section id="runges-phenomenon" class="level2">
+<h2 class="anchored" data-anchor-id="runges-phenomenon">Runge’s phenomenon</h2>
+<p>The canonical cautionary example is <span class="math inline">f(x) = 1/(1 + 25 x^2)</span> on <span class="math inline">[-1, 1]</span> (Carl Runge, 1901). Interpolate at <span class="math inline">n+1</span> equispaced nodes and let <span class="math inline">n</span> grow: the error at the endpoints does not decay — it <em>diverges</em>.</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.interpolate <span class="im">import</span> lagrange</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.interpolate <span class="im">import</span> lagrange, CubicSpline</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> runge(x):</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="fl">1.0</span> <span class="op">/</span> (<span class="fl">1.0</span> <span class="op">+</span> <span class="fl">25.0</span> <span class="op">*</span> x<span class="op">**</span><span class="dv">2</span>)</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>n <span class="op">=</span> <span class="dv">15</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>x_eq <span class="op">=</span> np.linspace(<span class="op">-</span><span class="fl">1.0</span>, <span class="fl">1.0</span>, n)</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>y_eq <span class="op">=</span> runge(x_eq)</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>p_eq <span class="op">=</span> lagrange(x_eq, y_eq)</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="co"># Chebyshev nodes of the first kind (roots of T_n) on [-1, 1]</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>k <span class="op">=</span> np.arange(<span class="dv">1</span>, n <span class="op">+</span> <span class="dv">1</span>)</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>x_ch <span class="op">=</span> np.cos((<span class="dv">2</span> <span class="op">*</span> k <span class="op">-</span> <span class="dv">1</span>) <span class="op">*</span> np.pi <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> n))</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>y_ch <span class="op">=</span> runge(x_ch)</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>p_ch <span class="op">=</span> lagrange(x_ch, y_ch)</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>xx <span class="op">=</span> np.linspace(<span class="op">-</span><span class="fl">1.0</span>, <span class="fl">1.0</span>, <span class="dv">1001</span>)</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>err_eq <span class="op">=</span> np.<span class="bu">max</span>(np.<span class="bu">abs</span>(p_eq(xx) <span class="op">-</span> runge(xx)))</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>err_ch <span class="op">=</span> np.<span class="bu">max</span>(np.<span class="bu">abs</span>(p_ch(xx) <span class="op">-</span> runge(xx)))</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"n=</span><span class="sc">{</span>n<span class="sc">}</span><span class="ss"> nodes: equispaced max error = </span><span class="sc">{</span>err_eq<span class="sc">:.3e}</span><span class="ss">"</span>)</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"n=</span><span class="sc">{</span>n<span class="sc">}</span><span class="ss"> nodes: Chebyshev   max error = </span><span class="sc">{</span>err_ch<span class="sc">:.3e}</span><span class="ss">"</span>)</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a><span class="co"># n=15 nodes: equispaced max error = 7.192e+00</span></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a><span class="co"># n=15 nodes: Chebyshev   max error = 4.660e-02</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>At <span class="math inline">n = 15</span> the equispaced interpolant overshoots by a factor of seven at the endpoints; the Chebyshev interpolant has error <span class="math inline">\approx 5 \times 10^{-2}</span> and continues to improve with <span class="math inline">n</span>. Doubling the equispaced <span class="math inline">n</span> makes things <em>worse</em>.</p>
+<p><strong>The Lebesgue constant.</strong> Interpolation at nodes <span class="math inline">\{x_i\}</span> is a linear map from <span class="math inline">C[a,b]</span> (sup norm) to itself, and its operator norm is the <strong>Lebesgue constant</strong> <span class="math display">
+\Lambda_n = \max_{x \in [a,b]} \sum_{i=0}^n |\ell_i(x)|.
+</span> It controls the near-optimality of the interpolant: if <span class="math inline">p_n^*</span> is the best polynomial approximant of degree <span class="math inline">n</span> to <span class="math inline">f</span> in the sup norm, then <span class="math display">
+\|f - p_n\|_\infty \;\le\; (1 + \Lambda_n)\, \|f - p_n^*\|_\infty.
+</span> A small <span class="math inline">\Lambda_n</span> means interpolation is nearly as good as the best polynomial; a large <span class="math inline">\Lambda_n</span> means it can be far worse. For equispaced nodes <span class="math display">
+\Lambda_n \;\sim\; \frac{2^{n+1}}{e \, n \, \log n} \qquad (n \to \infty)
+</span> — exponential in <span class="math inline">n</span> (Trefethen, <em>Approximation Theory and Approximation Practice</em>, ch.&nbsp;15). For Chebyshev nodes of the first kind <span class="math display">
+\Lambda_n \;\sim\; \frac{2}{\pi} \log n
+</span> — logarithmic, which is in fact within a constant of the theoretical optimum for any node choice.</p>
 </section>
-<section id="splines" class="level2">
-<h2 class="anchored" data-anchor-id="splines">Splines</h2>
-<p>Piecewise polynomials with continuity constraints at the knots. Natural cubic spline: <span class="math inline">C^2</span> everywhere, no oscillation, excellent default for smooth data.</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.interpolate <span class="im">import</span> CubicSpline</span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>cs <span class="op">=</span> CubicSpline(x, y, bc_type<span class="op">=</span><span class="st">"natural"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<section id="chebyshev-nodes" class="level2">
+<h2 class="anchored" data-anchor-id="chebyshev-nodes">Chebyshev nodes</h2>
+<p>The Chebyshev nodes of the first kind on <span class="math inline">[-1, 1]</span> are the roots of the Chebyshev polynomial <span class="math inline">T_n(x) = \cos(n \arccos x)</span>: <span class="math display">
+x_k = \cos\!\left( \frac{(2k - 1) \pi}{2 n} \right), \qquad k = 1, \ldots, n.
+</span> They cluster near the endpoints — precisely where equispaced nodes fail — with density <span class="math inline">\propto 1 / \sqrt{1 - x^2}</span>. For any choice of nodes on <span class="math inline">[-1, 1]</span>, <span class="math display">
+\min_{x_0, \ldots, x_n} \|\omega_n\|_\infty \;=\; 2^{-n},
+</span> achieved by the Chebyshev nodes. Via the error formula this gives <span class="math display">
+\|f - p_n\|_\infty \;\le\; \frac{\|f^{(n+1)}\|_\infty}{2^n (n+1)!},
+</span> so for <span class="math inline">f</span> analytic in a neighbourhood of <span class="math inline">[-1, 1]</span> the error decays <em>geometrically</em> in <span class="math inline">n</span> — the right picture for Chebyshev interpolation is “double the nodes, square the error.”</p>
+<p>Transplanting to a general interval <span class="math inline">[a, b]</span>: use <span class="math inline">x_k = \tfrac{a+b}{2} + \tfrac{b-a}{2} \cos((2k-1)\pi / (2n))</span>.</p>
+<p><strong>In practice.</strong> Build the interpolant with the barycentric formula; evaluate in <span class="math inline">O(n)</span> per point. <code>chebfun</code> (MATLAB) and <code>chebpy</code> treat a function as its Chebyshev interpolant throughout; for light use, <code>numpy.polynomial.chebyshev</code> exposes the standard operations.</p>
 </section>
-<section id="least-squares-approximation" class="level2">
-<h2 class="anchored" data-anchor-id="least-squares-approximation">Least-squares approximation</h2>
-<p>For noisy data, minimise <span class="math inline">\sum (p(x_i) - y_i)^2</span> over polynomials of degree <span class="math inline">\le d</span>. Closed-form via normal equations (Cholesky) or QR — see the <a href="https://airina-labs.github.io/linear-algebra-julia/lectures/04-decompositions.html">Linear Algebra with Julia course, Lecture 4</a>.</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>coefs <span class="op">=</span> np.polyfit(x, y, deg<span class="op">=</span><span class="dv">3</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<section id="cubic-splines" class="level2">
+<h2 class="anchored" data-anchor-id="cubic-splines">Cubic splines</h2>
+<p>Polynomial interpolation has two failure modes even with good nodes: smoothness requirements on <span class="math inline">f</span>, and the global coupling (moving one <span class="math inline">y_i</span> changes <span class="math inline">p_n</span> everywhere). Splines fix both by using low-degree piecewise polynomials glued at the knots.</p>
+<p><strong>Definition.</strong> Given knots <span class="math inline">a = x_0 &lt; x_1 &lt; \cdots &lt; x_n = b</span>, a <strong>cubic spline</strong> is a function <span class="math inline">s : [a, b] \to \mathbb{R}</span> such that <span class="math inline">s</span> is a cubic polynomial on each subinterval <span class="math inline">[x_i, x_{i+1}]</span>, and <span class="math inline">s \in C^2([a, b])</span>.</p>
+<p>That’s <span class="math inline">4n</span> degrees of freedom (four coefficients per subinterval) and <span class="math inline">4n - 2</span> constraints: interpolation at both ends of each subinterval (<span class="math inline">2n</span>), <span class="math inline">C^1</span> at each interior knot (<span class="math inline">n - 1</span>), <span class="math inline">C^2</span> at each interior knot (<span class="math inline">n - 1</span>). The remaining two degrees of freedom are fixed by <strong>boundary conditions</strong>.</p>
+<p>Three standard choices:</p>
+<ul>
+<li><strong>Natural</strong> (<span class="math inline">s''(a) = s''(b) = 0</span>): the extrapolation beyond the endpoints is affine. Appropriate when you have no information about <span class="math inline">f''</span> at the endpoints.</li>
+<li><strong>Clamped</strong> (<span class="math inline">s'(a) = f'(a)</span>, <span class="math inline">s'(b) = f'(b)</span>): asks for the derivative at the endpoints. Best when known.</li>
+<li><strong>Not-a-knot</strong> (continuity of <span class="math inline">s'''</span> at <span class="math inline">x_1</span> and <span class="math inline">x_{n-1}</span> — i.e., <span class="math inline">x_1</span> and <span class="math inline">x_{n-1}</span> are not real knots): SciPy’s default. It is the right choice when you have no endpoint information and don’t want the small bias that natural introduces.</li>
+</ul>
+<p><strong>Why cubics and not higher.</strong> Cubic splines have a variational characterisation: among all <span class="math inline">C^2</span> interpolants of the data, the natural cubic spline minimises <span class="math inline">\int_a^b (s'')^2</span> — the discrete analogue of bending energy for a thin elastic beam (Schoenberg, 1946). Quadratic splines are only <span class="math inline">C^1</span>; quintics overshoot more and are harder to fit without instabilities. Cubic is the sweet spot for most smooth data, and is the default in every mature library.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.interpolate <span class="im">import</span> CubicSpline</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Same Runge function, same 15 equispaced nodes — but now with a cubic spline</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>x <span class="op">=</span> np.linspace(<span class="op">-</span><span class="fl">1.0</span>, <span class="fl">1.0</span>, <span class="dv">15</span>)</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>y <span class="op">=</span> <span class="fl">1.0</span> <span class="op">/</span> (<span class="fl">1.0</span> <span class="op">+</span> <span class="fl">25.0</span> <span class="op">*</span> x<span class="op">**</span><span class="dv">2</span>)</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>cs <span class="op">=</span> CubicSpline(x, y, bc_type<span class="op">=</span><span class="st">'natural'</span>)     <span class="co"># or 'not-a-knot' (default), 'clamped'</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>xx <span class="op">=</span> np.linspace(<span class="op">-</span><span class="fl">1.0</span>, <span class="fl">1.0</span>, <span class="dv">1001</span>)</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>err <span class="op">=</span> np.<span class="bu">max</span>(np.<span class="bu">abs</span>(cs(xx) <span class="op">-</span> <span class="fl">1.0</span> <span class="op">/</span> (<span class="fl">1.0</span> <span class="op">+</span> <span class="fl">25.0</span> <span class="op">*</span> xx<span class="op">**</span><span class="dv">2</span>)))</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"cubic spline on 15 equispaced nodes: max err = </span><span class="sc">{</span>err<span class="sc">:.3e}</span><span class="ss">"</span>)</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="co"># cubic spline on 15 equispaced nodes: max err ≈ 2.5e-03</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a><span class="co"># Derivatives come for free</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>cs.derivative(<span class="dv">1</span>)(<span class="fl">0.5</span>)        <span class="co"># s'(0.5)</span></span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>cs.derivative(<span class="dv">2</span>)(<span class="fl">0.5</span>)        <span class="co"># s''(0.5)</span></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a><span class="co"># Antiderivative too — CubicSpline is a PPoly, so .integrate(a, b) works</span></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>cs.integrate(<span class="op">-</span><span class="fl">1.0</span>, <span class="fl">1.0</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>For periodic data use <code>bc_type='periodic'</code>. For scattered 2-D data use <code>scipy.interpolate.CloughTocher2DInterpolator</code>; for anything higher-dimensional, use <code>RBFInterpolator</code> or Gaussian process regression.</p>
+</section>
+<section id="when-interpolation-fails" class="level2">
+<h2 class="anchored" data-anchor-id="when-interpolation-fails">When interpolation fails</h2>
+<p>Four regimes where you should <em>not</em> interpolate:</p>
+<ol type="1">
+<li><strong>Noisy data.</strong> Interpolation reproduces the noise. Use a <strong>least-squares polynomial fit</strong> (<code>numpy.polynomial.polynomial.polyfit</code>) or a <strong>smoothing spline</strong> (<code>scipy.interpolate.UnivariateSpline</code> with <code>s &gt; 0</code> — a residual budget).</li>
+<li><strong>Discontinuities or jumps.</strong> Smooth interpolants ring on both sides. Use piecewise-constant or piecewise-linear locally, or detect the jump and interpolate the two sides separately.</li>
+<li><strong>High dimension with scattered data.</strong> A tensor-product cubic spline in <span class="math inline">d</span> dimensions needs <span class="math inline">O(n^d)</span> nodes. Use radial basis functions, Gaussian process regression, or a parametric approximation.</li>
+<li><strong>Extrapolation.</strong> Every method here evaluates inside the convex hull of the nodes. Outside, polynomial interpolants grow like <span class="math inline">|x|^n</span> and cubic splines extrapolate affinely under natural or periodic conditions; neither is a trustworthy prediction.</li>
+</ol>
 </section>
 <section id="which-method-when" class="level2">
 <h2 class="anchored" data-anchor-id="which-method-when">Which method, when</h2>
 <table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
 <thead>
 <tr class="header">
 <th>Nodes</th>
@@ -622,31 +717,57 @@ p(x) = \sum_{i=0}^n y_i \prod_{j \ne i} \frac{x - x_j}{x_i - x_j}.
 </thead>
 <tbody>
 <tr class="odd">
-<td>Equally spaced, few</td>
-<td>Exact</td>
-<td>Lagrange polynomial</td>
+<td>Few, any spacing</td>
+<td>Exact, smooth <span class="math inline">f</span></td>
+<td>Lagrange polynomial (Newton or barycentric form)</td>
 </tr>
 <tr class="even">
-<td>Any spacing, many</td>
+<td>Many equispaced</td>
 <td>Exact</td>
-<td>Cubic spline</td>
+<td>Cubic spline (<code>CubicSpline</code>)</td>
 </tr>
 <tr class="odd">
-<td>Any spacing</td>
-<td>Noisy</td>
-<td>Polynomial LS or smoothing spline</td>
+<td>Any spacing, smooth <span class="math inline">f</span></td>
+<td>Exact</td>
+<td>Chebyshev-node polynomial (if you control the node choice)</td>
 </tr>
 <tr class="even">
-<td>Oscillatory function</td>
+<td>Any spacing</td>
+<td>Noisy</td>
+<td>Least-squares polynomial or smoothing spline</td>
+</tr>
+<tr class="odd">
+<td>Periodic exact</td>
 <td>Exact</td>
-<td>Trigonometric (FFT) or Chebyshev</td>
+<td>Trigonometric interpolation / FFT, or <code>CubicSpline(..., bc_type='periodic')</code></td>
+</tr>
+<tr class="even">
+<td>Scattered 2-D</td>
+<td>Exact</td>
+<td><code>CloughTocher2DInterpolator</code> or <code>LinearNDInterpolator</code></td>
+</tr>
+<tr class="odd">
+<td>Scattered <span class="math inline">d</span>-D, <span class="math inline">d \ge 3</span></td>
+<td>Exact</td>
+<td><code>RBFInterpolator</code> (small <span class="math inline">n</span>) or GP regression</td>
 </tr>
 </tbody>
 </table>
 </section>
+<section id="references" class="level2">
+<h2 class="anchored" data-anchor-id="references">References</h2>
+<ul>
+<li><strong>Trefethen, Lloyd N.</strong> <em>Approximation Theory and Approximation Practice</em>, extended edition. SIAM, 2019. The modern reference for polynomial and Chebyshev interpolation; Lebesgue constants, barycentric formula, and the geometric convergence picture are developed from scratch. Freely available at <a href="https://people.maths.ox.ac.uk/trefethen/ATAP/" class="uri">https://people.maths.ox.ac.uk/trefethen/ATAP/</a>.</li>
+<li><strong>Berrut, Jean-Paul &amp; Lloyd N. Trefethen.</strong> “Barycentric Lagrange Interpolation.” <em>SIAM Review</em> 46(3):501–517, 2004. The standard reference for the barycentric form — stable evaluation at arbitrary degree.</li>
+<li><strong>Burden, Richard L. &amp; J. Douglas Faires.</strong> <em>Numerical Analysis</em>. Cengage, 10th ed.&nbsp;2016. Chapter 3 covers Lagrange, Newton, splines with error bounds and worked examples at the right level for a first course.</li>
+<li><strong>Quarteroni, Alfio, Riccardo Sacco &amp; Fausto Saleri.</strong> <em>Numerical Mathematics</em>. Springer, 2nd ed.&nbsp;2007. Chapter 8 for interpolation theory including multivariate.</li>
+<li><strong>de Boor, Carl.</strong> <em>A Practical Guide to Splines</em>, revised ed.&nbsp;Springer, 2001. The reference for splines; much more than you need for a cubic, but essential if you go to higher-order or tensor-product splines.</li>
+<li><strong>SciPy documentation.</strong> <code>scipy.interpolate</code> reference: <a href="https://docs.scipy.org/doc/scipy/reference/interpolate.html" class="uri">https://docs.scipy.org/doc/scipy/reference/interpolate.html</a>. The API we use here.</li>
+</ul>
+</section>
 <section id="next" class="level2">
 <h2 class="anchored" data-anchor-id="next">Next</h2>
-<p>→ <a href="../lectures/04-integration.html">Lecture 4 · Numerical integration</a></p>
+<p>→ <a href="../lectures/04-integration.html">Lecture 4 · Numerical integration</a> — quadrature as polynomial interpolation integrated in closed form, Gauss nodes revisited, and why adaptive quadrature usually wins.</p>
 
 
 <!-- -->
@@ -1241,67 +1362,191 @@ p(x) = \sum_{i=0}^n y_i \prod_{j \ne i} \frac{x - x_j}{x_i - x_j}.
       </a>
   </div>
 </nav><div class="modal fade" id="quarto-embedded-source-code-modal" tabindex="-1" aria-labelledby="quarto-embedded-source-code-modal-label" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" id="quarto-embedded-source-code-modal-label">Source Code</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "3 · Interpolation and approximation"</span></span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="an">subtitle:</span><span class="co"> "From discrete samples back to a continuous function"</span></span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>::: {.callout-warning}</span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="fu">### Status</span></span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>Draft outline — full content to follow.</span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>:::</span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="fu">## Two different problems with the same name</span></span>
-<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Interpolation**: given $(x_i, y_i)$, find a function $g$ with $g(x_i) = y_i$ exactly at every node. Nodes are sacred.</span>
-<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Approximation**: given $(x_i, y_i)$ possibly noisy, find a function $g$ close to the data in some average sense. Nodes are negotiable.</span>
-<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>Choose interpolation when nodes are exact (grid points of a PDE solver). Choose approximation when nodes have noise (measurements, observations).</span>
-<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a><span class="fu">## Polynomial interpolation</span></span>
-<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>Lagrange form: a unique polynomial of degree $\le n$ passes through $n+1$ nodes.</span>
-<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a>p(x) = \sum_{i=0}^n y_i \prod_{j \ne i} \frac{x - x_j}{x_i - x_j}.</span>
-<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a>**Runge's phenomenon**: for equally spaced nodes on a wide interval, high-degree polynomials oscillate wildly near the endpoints. Mitigation: use **Chebyshev nodes** (clustered near endpoints) or go to splines.</span>
-<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
-<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
-<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.interpolate <span class="im">import</span> lagrange</span>
-<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-33"><a href="#cb4-33" aria-hidden="true" tabindex="-1"></a><span class="fu">## Splines</span></span>
-<span id="cb4-34"><a href="#cb4-34" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-35"><a href="#cb4-35" aria-hidden="true" tabindex="-1"></a>Piecewise polynomials with continuity constraints at the knots. Natural cubic spline: $C^2$ everywhere, no oscillation, excellent default for smooth data.</span>
-<span id="cb4-36"><a href="#cb4-36" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-37"><a href="#cb4-37" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
-<span id="cb4-38"><a href="#cb4-38" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.interpolate <span class="im">import</span> CubicSpline</span>
-<span id="cb4-39"><a href="#cb4-39" aria-hidden="true" tabindex="-1"></a>cs <span class="op">=</span> CubicSpline(x, y, bc_type<span class="op">=</span><span class="st">"natural"</span>)</span>
-<span id="cb4-40"><a href="#cb4-40" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb4-41"><a href="#cb4-41" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-42"><a href="#cb4-42" aria-hidden="true" tabindex="-1"></a><span class="fu">## Least-squares approximation</span></span>
-<span id="cb4-43"><a href="#cb4-43" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-44"><a href="#cb4-44" aria-hidden="true" tabindex="-1"></a>For noisy data, minimise $\sum (p(x_i) - y_i)^2$ over polynomials of degree $\le d$. Closed-form via normal equations (Cholesky) or QR — see the <span class="co">[</span><span class="ot">Linear Algebra with Julia course, Lecture 4</span><span class="co">](https://airina-labs.github.io/linear-algebra-julia/lectures/04-decompositions.html)</span>.</span>
-<span id="cb4-45"><a href="#cb4-45" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-46"><a href="#cb4-46" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
-<span id="cb4-47"><a href="#cb4-47" aria-hidden="true" tabindex="-1"></a>coefs <span class="op">=</span> np.polyfit(x, y, deg<span class="op">=</span><span class="dv">3</span>)</span>
-<span id="cb4-48"><a href="#cb4-48" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb4-49"><a href="#cb4-49" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-50"><a href="#cb4-50" aria-hidden="true" tabindex="-1"></a><span class="fu">## Which method, when</span></span>
-<span id="cb4-51"><a href="#cb4-51" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-52"><a href="#cb4-52" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Nodes <span class="pp">|</span> Data quality <span class="pp">|</span> Reach for <span class="pp">|</span></span>
-<span id="cb4-53"><a href="#cb4-53" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|---|</span></span>
-<span id="cb4-54"><a href="#cb4-54" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Equally spaced, few <span class="pp">|</span> Exact <span class="pp">|</span> Lagrange polynomial <span class="pp">|</span></span>
-<span id="cb4-55"><a href="#cb4-55" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Any spacing, many <span class="pp">|</span> Exact <span class="pp">|</span> Cubic spline <span class="pp">|</span></span>
-<span id="cb4-56"><a href="#cb4-56" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Any spacing <span class="pp">|</span> Noisy <span class="pp">|</span> Polynomial LS or smoothing spline <span class="pp">|</span></span>
-<span id="cb4-57"><a href="#cb4-57" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Oscillatory function <span class="pp">|</span> Exact <span class="pp">|</span> Trigonometric (FFT) or Chebyshev <span class="pp">|</span></span>
-<span id="cb4-58"><a href="#cb4-58" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-59"><a href="#cb4-59" aria-hidden="true" tabindex="-1"></a><span class="fu">## Next</span></span>
-<span id="cb4-60"><a href="#cb4-60" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-61"><a href="#cb4-61" aria-hidden="true" tabindex="-1"></a>→ <span class="co">[</span><span class="ot">Lecture 4 · Numerical integration</span><span class="co">](04-integration.qmd)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "3 · Interpolation and approximation"</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="an">subtitle:</span><span class="co"> "Polynomials, Chebyshev nodes, cubic splines — and when interpolation is the wrong tool"</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="an">description:</span><span class="co"> "Polynomial interpolation with error bounds, Runge's phenomenon on equispaced nodes, Chebyshev nodes with their logarithmic Lebesgue constant, cubic splines in SciPy, and the line between interpolation and approximation."</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="fu">## What you'll get from this lecture</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>By the end of this page you'll be able to:</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>State the Lagrange interpolation error formula and use it to bound $<span class="sc">\|</span>f - p_n\|_\infty$ for a smooth $f$.</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Explain Runge's phenomenon on equispaced nodes via the Lebesgue constant, and switch to Chebyshev nodes when it matters.</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Use <span class="in">`scipy.interpolate.CubicSpline`</span> and pick a boundary condition (natural / clamped / not-a-knot) that fits the problem.</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Recognise when interpolation is the wrong tool — noisy data, discontinuities, or data on a scattered high-dimensional grid — and pick an approximation method instead.</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="fu">## Two different problems with the same name</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>Given sample points $(x_i, y_i)_{i=0}^n$, there are two reconstructions you might want:</span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Interpolation.** Find $g$ with $g(x_i) = y_i$ exactly. The nodes are sacred; you believe the samples.</span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Approximation.** Find $g$ close to the data on average. The nodes are negotiable; you expect noise.</span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>Pick interpolation for exact samples (PDE grid points, lookup tables, geometry control points). Pick approximation for measurements. Interpolating noisy data with a high-degree polynomial is one of the most common ways to ship a pretty-looking numerical disaster.</span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a><span class="fu">## Polynomial interpolation: existence and the Lagrange form</span></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a>**Theorem (Unisolvence).** Let $x_0, \ldots, x_n$ be $n+1$ distinct real numbers and let $y_0, \ldots, y_n \in \mathbb{R}$. There exists a unique polynomial $p_n$ of degree $\le n$ with $p_n(x_i) = y_i$ for every $i$.</span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a>**Proof sketch.** Existence is by construction (Lagrange form, below). Uniqueness follows because the difference of two interpolants has $n+1$ zeros and degree $\le n$, hence is identically zero. $\blacksquare$</span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a>**Lagrange form.** Define the cardinal polynomials</span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a>\ell_i(x) = \prod_{\substack{j=0 <span class="sc">\\</span> j \ne i}}^n \frac{x - x_j}{x_i - x_j}, \qquad \ell_i(x_j) = \delta_{ij}.</span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a>Then $p_n(x) = \sum_{i=0}^n y_i\,\ell_i(x)$. It is a correct way to write the answer and a bad way to evaluate it. The **Newton form** with divided differences is $O(n)$ to update when a node is added, and the **barycentric form** (Berrut &amp; Trefethen, *SIAM Review* 46, 2004) is numerically stable at any degree.</span>
+<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a>**Error formula.** If $f \in C^{n+1}(<span class="co">[</span><span class="ot">a,b</span><span class="co">]</span>)$ and $p_n$ interpolates $f$ at distinct nodes $x_0, \ldots, x_n \in <span class="co">[</span><span class="ot">a,b</span><span class="co">]</span>$, then for every $x \in <span class="co">[</span><span class="ot">a,b</span><span class="co">]</span>$ there is $\xi = \xi(x) \in (a,b)$ with</span>
+<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a>f(x) - p_n(x) \;=\; \frac{f^{(n+1)}(\xi)}{(n+1)!} \, \omega_n(x), \qquad \omega_n(x) = \prod_{i=0}^n (x - x_i).</span>
+<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a>Two factors control the error: the smoothness of $f$ through $f^{(n+1)}$, and the **node polynomial** $\omega_n$ which depends only on the node layout. Choosing nodes to minimise $<span class="sc">\|</span>\omega_n<span class="sc">\|</span>_\infty$ is the whole story behind Chebyshev nodes.</span>
+<span id="cb3-42"><a href="#cb3-42" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-43"><a href="#cb3-43" aria-hidden="true" tabindex="-1"></a><span class="fu">## Runge's phenomenon</span></span>
+<span id="cb3-44"><a href="#cb3-44" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-45"><a href="#cb3-45" aria-hidden="true" tabindex="-1"></a>The canonical cautionary example is $f(x) = 1/(1 + 25 x^2)$ on $<span class="co">[</span><span class="ot">-1, 1</span><span class="co">]</span>$ (Carl Runge, 1901). Interpolate at $n+1$ equispaced nodes and let $n$ grow: the error at the endpoints does not decay — it *diverges*.</span>
+<span id="cb3-46"><a href="#cb3-46" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-47"><a href="#cb3-47" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb3-48"><a href="#cb3-48" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb3-49"><a href="#cb3-49" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.interpolate <span class="im">import</span> lagrange, CubicSpline</span>
+<span id="cb3-50"><a href="#cb3-50" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-51"><a href="#cb3-51" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> runge(x):</span>
+<span id="cb3-52"><a href="#cb3-52" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="fl">1.0</span> <span class="op">/</span> (<span class="fl">1.0</span> <span class="op">+</span> <span class="fl">25.0</span> <span class="op">*</span> x<span class="op">**</span><span class="dv">2</span>)</span>
+<span id="cb3-53"><a href="#cb3-53" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-54"><a href="#cb3-54" aria-hidden="true" tabindex="-1"></a>n <span class="op">=</span> <span class="dv">15</span></span>
+<span id="cb3-55"><a href="#cb3-55" aria-hidden="true" tabindex="-1"></a>x_eq <span class="op">=</span> np.linspace(<span class="op">-</span><span class="fl">1.0</span>, <span class="fl">1.0</span>, n)</span>
+<span id="cb3-56"><a href="#cb3-56" aria-hidden="true" tabindex="-1"></a>y_eq <span class="op">=</span> runge(x_eq)</span>
+<span id="cb3-57"><a href="#cb3-57" aria-hidden="true" tabindex="-1"></a>p_eq <span class="op">=</span> lagrange(x_eq, y_eq)</span>
+<span id="cb3-58"><a href="#cb3-58" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-59"><a href="#cb3-59" aria-hidden="true" tabindex="-1"></a><span class="co"># Chebyshev nodes of the first kind (roots of T_n) on [-1, 1]</span></span>
+<span id="cb3-60"><a href="#cb3-60" aria-hidden="true" tabindex="-1"></a>k <span class="op">=</span> np.arange(<span class="dv">1</span>, n <span class="op">+</span> <span class="dv">1</span>)</span>
+<span id="cb3-61"><a href="#cb3-61" aria-hidden="true" tabindex="-1"></a>x_ch <span class="op">=</span> np.cos((<span class="dv">2</span> <span class="op">*</span> k <span class="op">-</span> <span class="dv">1</span>) <span class="op">*</span> np.pi <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> n))</span>
+<span id="cb3-62"><a href="#cb3-62" aria-hidden="true" tabindex="-1"></a>y_ch <span class="op">=</span> runge(x_ch)</span>
+<span id="cb3-63"><a href="#cb3-63" aria-hidden="true" tabindex="-1"></a>p_ch <span class="op">=</span> lagrange(x_ch, y_ch)</span>
+<span id="cb3-64"><a href="#cb3-64" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-65"><a href="#cb3-65" aria-hidden="true" tabindex="-1"></a>xx <span class="op">=</span> np.linspace(<span class="op">-</span><span class="fl">1.0</span>, <span class="fl">1.0</span>, <span class="dv">1001</span>)</span>
+<span id="cb3-66"><a href="#cb3-66" aria-hidden="true" tabindex="-1"></a>err_eq <span class="op">=</span> np.<span class="bu">max</span>(np.<span class="bu">abs</span>(p_eq(xx) <span class="op">-</span> runge(xx)))</span>
+<span id="cb3-67"><a href="#cb3-67" aria-hidden="true" tabindex="-1"></a>err_ch <span class="op">=</span> np.<span class="bu">max</span>(np.<span class="bu">abs</span>(p_ch(xx) <span class="op">-</span> runge(xx)))</span>
+<span id="cb3-68"><a href="#cb3-68" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"n=</span><span class="sc">{</span>n<span class="sc">}</span><span class="ss"> nodes: equispaced max error = </span><span class="sc">{</span>err_eq<span class="sc">:.3e}</span><span class="ss">"</span>)</span>
+<span id="cb3-69"><a href="#cb3-69" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"n=</span><span class="sc">{</span>n<span class="sc">}</span><span class="ss"> nodes: Chebyshev   max error = </span><span class="sc">{</span>err_ch<span class="sc">:.3e}</span><span class="ss">"</span>)</span>
+<span id="cb3-70"><a href="#cb3-70" aria-hidden="true" tabindex="-1"></a><span class="co"># n=15 nodes: equispaced max error = 7.192e+00</span></span>
+<span id="cb3-71"><a href="#cb3-71" aria-hidden="true" tabindex="-1"></a><span class="co"># n=15 nodes: Chebyshev   max error = 4.660e-02</span></span>
+<span id="cb3-72"><a href="#cb3-72" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb3-73"><a href="#cb3-73" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-74"><a href="#cb3-74" aria-hidden="true" tabindex="-1"></a>At $n = 15$ the equispaced interpolant overshoots by a factor of seven at the endpoints; the Chebyshev interpolant has error $\approx 5 \times 10^{-2}$ and continues to improve with $n$. Doubling the equispaced $n$ makes things *worse*.</span>
+<span id="cb3-75"><a href="#cb3-75" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-76"><a href="#cb3-76" aria-hidden="true" tabindex="-1"></a>**The Lebesgue constant.** Interpolation at nodes $\{x_i\}$ is a linear map from $C[a,b]$ (sup norm) to itself, and its operator norm is the **Lebesgue constant**</span>
+<span id="cb3-77"><a href="#cb3-77" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb3-78"><a href="#cb3-78" aria-hidden="true" tabindex="-1"></a>\Lambda_n = \max_{x \in <span class="co">[</span><span class="ot">a,b</span><span class="co">]</span>} \sum_{i=0}^n |\ell_i(x)|.</span>
+<span id="cb3-79"><a href="#cb3-79" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb3-80"><a href="#cb3-80" aria-hidden="true" tabindex="-1"></a>It controls the near-optimality of the interpolant: if $p_n^*$ is the best polynomial approximant of degree $n$ to $f$ in the sup norm, then</span>
+<span id="cb3-81"><a href="#cb3-81" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb3-82"><a href="#cb3-82" aria-hidden="true" tabindex="-1"></a><span class="sc">\|</span>f - p_n<span class="sc">\|</span>_\infty \;\le\; (1 + \Lambda_n)\, \|f - p_n^*\|_\infty.</span>
+<span id="cb3-83"><a href="#cb3-83" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb3-84"><a href="#cb3-84" aria-hidden="true" tabindex="-1"></a>A small $\Lambda_n$ means interpolation is nearly as good as the best polynomial; a large $\Lambda_n$ means it can be far worse. For equispaced nodes</span>
+<span id="cb3-85"><a href="#cb3-85" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb3-86"><a href="#cb3-86" aria-hidden="true" tabindex="-1"></a>\Lambda_n \;\sim\; \frac{2^{n+1}}{e \, n \, \log n} \qquad (n \to \infty)</span>
+<span id="cb3-87"><a href="#cb3-87" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb3-88"><a href="#cb3-88" aria-hidden="true" tabindex="-1"></a>— exponential in $n$ (Trefethen, *Approximation Theory and Approximation Practice*, ch. 15). For Chebyshev nodes of the first kind</span>
+<span id="cb3-89"><a href="#cb3-89" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb3-90"><a href="#cb3-90" aria-hidden="true" tabindex="-1"></a>\Lambda_n \;\sim\; \frac{2}{\pi} \log n</span>
+<span id="cb3-91"><a href="#cb3-91" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb3-92"><a href="#cb3-92" aria-hidden="true" tabindex="-1"></a>— logarithmic, which is in fact within a constant of the theoretical optimum for any node choice.</span>
+<span id="cb3-93"><a href="#cb3-93" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-94"><a href="#cb3-94" aria-hidden="true" tabindex="-1"></a><span class="fu">## Chebyshev nodes</span></span>
+<span id="cb3-95"><a href="#cb3-95" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-96"><a href="#cb3-96" aria-hidden="true" tabindex="-1"></a>The Chebyshev nodes of the first kind on $<span class="co">[</span><span class="ot">-1, 1</span><span class="co">]</span>$ are the roots of the Chebyshev polynomial $T_n(x) = \cos(n \arccos x)$:</span>
+<span id="cb3-97"><a href="#cb3-97" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb3-98"><a href="#cb3-98" aria-hidden="true" tabindex="-1"></a>x_k = \cos<span class="sc">\!</span>\left( \frac{(2k - 1) \pi}{2 n} \right), \qquad k = 1, \ldots, n.</span>
+<span id="cb3-99"><a href="#cb3-99" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb3-100"><a href="#cb3-100" aria-hidden="true" tabindex="-1"></a>They cluster near the endpoints — precisely where equispaced nodes fail — with density $\propto 1 / \sqrt{1 - x^2}$. For any choice of nodes on $<span class="co">[</span><span class="ot">-1, 1</span><span class="co">]</span>$,</span>
+<span id="cb3-101"><a href="#cb3-101" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb3-102"><a href="#cb3-102" aria-hidden="true" tabindex="-1"></a>\min_{x_0, \ldots, x_n} <span class="sc">\|</span>\omega_n<span class="sc">\|</span>_\infty \;=\; 2^{-n},</span>
+<span id="cb3-103"><a href="#cb3-103" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb3-104"><a href="#cb3-104" aria-hidden="true" tabindex="-1"></a>achieved by the Chebyshev nodes. Via the error formula this gives</span>
+<span id="cb3-105"><a href="#cb3-105" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb3-106"><a href="#cb3-106" aria-hidden="true" tabindex="-1"></a><span class="sc">\|</span>f - p_n<span class="sc">\|</span>_\infty \;\le\; \frac{\|f^{(n+1)}\|_\infty}{2^n (n+1)!},</span>
+<span id="cb3-107"><a href="#cb3-107" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb3-108"><a href="#cb3-108" aria-hidden="true" tabindex="-1"></a>so for $f$ analytic in a neighbourhood of $<span class="co">[</span><span class="ot">-1, 1</span><span class="co">]</span>$ the error decays *geometrically* in $n$ — the right picture for Chebyshev interpolation is "double the nodes, square the error."</span>
+<span id="cb3-109"><a href="#cb3-109" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-110"><a href="#cb3-110" aria-hidden="true" tabindex="-1"></a>Transplanting to a general interval $<span class="co">[</span><span class="ot">a, b</span><span class="co">]</span>$: use $x_k = \tfrac{a+b}{2} + \tfrac{b-a}{2} \cos((2k-1)\pi / (2n))$.</span>
+<span id="cb3-111"><a href="#cb3-111" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-112"><a href="#cb3-112" aria-hidden="true" tabindex="-1"></a>**In practice.** Build the interpolant with the barycentric formula; evaluate in $O(n)$ per point. <span class="in">`chebfun`</span> (MATLAB) and <span class="in">`chebpy`</span> treat a function as its Chebyshev interpolant throughout; for light use, <span class="in">`numpy.polynomial.chebyshev`</span> exposes the standard operations.</span>
+<span id="cb3-113"><a href="#cb3-113" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-114"><a href="#cb3-114" aria-hidden="true" tabindex="-1"></a><span class="fu">## Cubic splines</span></span>
+<span id="cb3-115"><a href="#cb3-115" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-116"><a href="#cb3-116" aria-hidden="true" tabindex="-1"></a>Polynomial interpolation has two failure modes even with good nodes: smoothness requirements on $f$, and the global coupling (moving one $y_i$ changes $p_n$ everywhere). Splines fix both by using low-degree piecewise polynomials glued at the knots.</span>
+<span id="cb3-117"><a href="#cb3-117" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-118"><a href="#cb3-118" aria-hidden="true" tabindex="-1"></a>**Definition.** Given knots $a = x_0 &lt; x_1 &lt; \cdots &lt; x_n = b$, a **cubic spline** is a function $s : <span class="co">[</span><span class="ot">a, b</span><span class="co">]</span> \to \mathbb{R}$ such that $s$ is a cubic polynomial on each subinterval $<span class="co">[</span><span class="ot">x_i, x_{i+1}</span><span class="co">]</span>$, and $s \in C^2(<span class="co">[</span><span class="ot">a, b</span><span class="co">]</span>)$.</span>
+<span id="cb3-119"><a href="#cb3-119" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-120"><a href="#cb3-120" aria-hidden="true" tabindex="-1"></a>That's $4n$ degrees of freedom (four coefficients per subinterval) and $4n - 2$ constraints: interpolation at both ends of each subinterval ($2n$), $C^1$ at each interior knot ($n - 1$), $C^2$ at each interior knot ($n - 1$). The remaining two degrees of freedom are fixed by **boundary conditions**.</span>
+<span id="cb3-121"><a href="#cb3-121" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-122"><a href="#cb3-122" aria-hidden="true" tabindex="-1"></a>Three standard choices:</span>
+<span id="cb3-123"><a href="#cb3-123" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-124"><a href="#cb3-124" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Natural** ($s''(a) = s''(b) = 0$): the extrapolation beyond the endpoints is affine. Appropriate when you have no information about $f''$ at the endpoints.</span>
+<span id="cb3-125"><a href="#cb3-125" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Clamped** ($s'(a) = f'(a)$, $s'(b) = f'(b)$): asks for the derivative at the endpoints. Best when known.</span>
+<span id="cb3-126"><a href="#cb3-126" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Not-a-knot** (continuity of $s'''$ at $x_1$ and $x_{n-1}$ — i.e., $x_1$ and $x_{n-1}$ are not real knots): SciPy's default. It is the right choice when you have no endpoint information and don't want the small bias that natural introduces.</span>
+<span id="cb3-127"><a href="#cb3-127" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-128"><a href="#cb3-128" aria-hidden="true" tabindex="-1"></a>**Why cubics and not higher.** Cubic splines have a variational characterisation: among all $C^2$ interpolants of the data, the natural cubic spline minimises $\int_a^b (s'')^2$ — the discrete analogue of bending energy for a thin elastic beam (Schoenberg, 1946). Quadratic splines are only $C^1$; quintics overshoot more and are harder to fit without instabilities. Cubic is the sweet spot for most smooth data, and is the default in every mature library.</span>
+<span id="cb3-129"><a href="#cb3-129" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-130"><a href="#cb3-130" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb3-131"><a href="#cb3-131" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb3-132"><a href="#cb3-132" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.interpolate <span class="im">import</span> CubicSpline</span>
+<span id="cb3-133"><a href="#cb3-133" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-134"><a href="#cb3-134" aria-hidden="true" tabindex="-1"></a><span class="co"># Same Runge function, same 15 equispaced nodes — but now with a cubic spline</span></span>
+<span id="cb3-135"><a href="#cb3-135" aria-hidden="true" tabindex="-1"></a>x <span class="op">=</span> np.linspace(<span class="op">-</span><span class="fl">1.0</span>, <span class="fl">1.0</span>, <span class="dv">15</span>)</span>
+<span id="cb3-136"><a href="#cb3-136" aria-hidden="true" tabindex="-1"></a>y <span class="op">=</span> <span class="fl">1.0</span> <span class="op">/</span> (<span class="fl">1.0</span> <span class="op">+</span> <span class="fl">25.0</span> <span class="op">*</span> x<span class="op">**</span><span class="dv">2</span>)</span>
+<span id="cb3-137"><a href="#cb3-137" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-138"><a href="#cb3-138" aria-hidden="true" tabindex="-1"></a>cs <span class="op">=</span> CubicSpline(x, y, bc_type<span class="op">=</span><span class="st">'natural'</span>)     <span class="co"># or 'not-a-knot' (default), 'clamped'</span></span>
+<span id="cb3-139"><a href="#cb3-139" aria-hidden="true" tabindex="-1"></a>xx <span class="op">=</span> np.linspace(<span class="op">-</span><span class="fl">1.0</span>, <span class="fl">1.0</span>, <span class="dv">1001</span>)</span>
+<span id="cb3-140"><a href="#cb3-140" aria-hidden="true" tabindex="-1"></a>err <span class="op">=</span> np.<span class="bu">max</span>(np.<span class="bu">abs</span>(cs(xx) <span class="op">-</span> <span class="fl">1.0</span> <span class="op">/</span> (<span class="fl">1.0</span> <span class="op">+</span> <span class="fl">25.0</span> <span class="op">*</span> xx<span class="op">**</span><span class="dv">2</span>)))</span>
+<span id="cb3-141"><a href="#cb3-141" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"cubic spline on 15 equispaced nodes: max err = </span><span class="sc">{</span>err<span class="sc">:.3e}</span><span class="ss">"</span>)</span>
+<span id="cb3-142"><a href="#cb3-142" aria-hidden="true" tabindex="-1"></a><span class="co"># cubic spline on 15 equispaced nodes: max err ≈ 2.5e-03</span></span>
+<span id="cb3-143"><a href="#cb3-143" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-144"><a href="#cb3-144" aria-hidden="true" tabindex="-1"></a><span class="co"># Derivatives come for free</span></span>
+<span id="cb3-145"><a href="#cb3-145" aria-hidden="true" tabindex="-1"></a>cs.derivative(<span class="dv">1</span>)(<span class="fl">0.5</span>)        <span class="co"># s'(0.5)</span></span>
+<span id="cb3-146"><a href="#cb3-146" aria-hidden="true" tabindex="-1"></a>cs.derivative(<span class="dv">2</span>)(<span class="fl">0.5</span>)        <span class="co"># s''(0.5)</span></span>
+<span id="cb3-147"><a href="#cb3-147" aria-hidden="true" tabindex="-1"></a><span class="co"># Antiderivative too — CubicSpline is a PPoly, so .integrate(a, b) works</span></span>
+<span id="cb3-148"><a href="#cb3-148" aria-hidden="true" tabindex="-1"></a>cs.integrate(<span class="op">-</span><span class="fl">1.0</span>, <span class="fl">1.0</span>)</span>
+<span id="cb3-149"><a href="#cb3-149" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb3-150"><a href="#cb3-150" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-151"><a href="#cb3-151" aria-hidden="true" tabindex="-1"></a>For periodic data use <span class="in">`bc_type='periodic'`</span>. For scattered 2-D data use <span class="in">`scipy.interpolate.CloughTocher2DInterpolator`</span>; for anything higher-dimensional, use <span class="in">`RBFInterpolator`</span> or Gaussian process regression.</span>
+<span id="cb3-152"><a href="#cb3-152" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-153"><a href="#cb3-153" aria-hidden="true" tabindex="-1"></a><span class="fu">## When interpolation fails</span></span>
+<span id="cb3-154"><a href="#cb3-154" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-155"><a href="#cb3-155" aria-hidden="true" tabindex="-1"></a>Four regimes where you should *not* interpolate:</span>
+<span id="cb3-156"><a href="#cb3-156" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-157"><a href="#cb3-157" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>**Noisy data.** Interpolation reproduces the noise. Use a **least-squares polynomial fit** (`numpy.polynomial.polynomial.polyfit`) or a **smoothing spline** (<span class="in">`scipy.interpolate.UnivariateSpline`</span> with <span class="in">`s &gt; 0`</span> — a residual budget).</span>
+<span id="cb3-158"><a href="#cb3-158" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>**Discontinuities or jumps.** Smooth interpolants ring on both sides. Use piecewise-constant or piecewise-linear locally, or detect the jump and interpolate the two sides separately.</span>
+<span id="cb3-159"><a href="#cb3-159" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>**High dimension with scattered data.** A tensor-product cubic spline in $d$ dimensions needs $O(n^d)$ nodes. Use radial basis functions, Gaussian process regression, or a parametric approximation.</span>
+<span id="cb3-160"><a href="#cb3-160" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span>**Extrapolation.** Every method here evaluates inside the convex hull of the nodes. Outside, polynomial interpolants grow like $|x|^n$ and cubic splines extrapolate affinely under natural or periodic conditions; neither is a trustworthy prediction.</span>
+<span id="cb3-161"><a href="#cb3-161" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-162"><a href="#cb3-162" aria-hidden="true" tabindex="-1"></a><span class="fu">## Which method, when</span></span>
+<span id="cb3-163"><a href="#cb3-163" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-164"><a href="#cb3-164" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Nodes <span class="pp">|</span> Data quality <span class="pp">|</span> Reach for <span class="pp">|</span></span>
+<span id="cb3-165"><a href="#cb3-165" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|---|</span></span>
+<span id="cb3-166"><a href="#cb3-166" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Few, any spacing <span class="pp">|</span> Exact, smooth $f$ <span class="pp">|</span> Lagrange polynomial (Newton or barycentric form) <span class="pp">|</span></span>
+<span id="cb3-167"><a href="#cb3-167" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Many equispaced <span class="pp">|</span> Exact <span class="pp">|</span> Cubic spline (<span class="in">`CubicSpline`</span>) <span class="pp">|</span></span>
+<span id="cb3-168"><a href="#cb3-168" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Any spacing, smooth $f$ <span class="pp">|</span> Exact <span class="pp">|</span> Chebyshev-node polynomial (if you control the node choice) <span class="pp">|</span></span>
+<span id="cb3-169"><a href="#cb3-169" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Any spacing <span class="pp">|</span> Noisy <span class="pp">|</span> Least-squares polynomial or smoothing spline <span class="pp">|</span></span>
+<span id="cb3-170"><a href="#cb3-170" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Periodic exact <span class="pp">|</span> Exact <span class="pp">|</span> Trigonometric interpolation / FFT, or <span class="in">`CubicSpline(..., bc_type='periodic')`</span> <span class="pp">|</span></span>
+<span id="cb3-171"><a href="#cb3-171" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Scattered 2-D <span class="pp">|</span> Exact <span class="pp">|</span> <span class="in">`CloughTocher2DInterpolator`</span> or <span class="in">`LinearNDInterpolator`</span> <span class="pp">|</span></span>
+<span id="cb3-172"><a href="#cb3-172" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Scattered $d$-D, $d \ge 3$ <span class="pp">|</span> Exact <span class="pp">|</span> <span class="in">`RBFInterpolator`</span> (small $n$) or GP regression <span class="pp">|</span></span>
+<span id="cb3-173"><a href="#cb3-173" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-174"><a href="#cb3-174" aria-hidden="true" tabindex="-1"></a><span class="fu">## References</span></span>
+<span id="cb3-175"><a href="#cb3-175" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-176"><a href="#cb3-176" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Trefethen, Lloyd N.** *Approximation Theory and Approximation Practice*, extended edition. SIAM, 2019. The modern reference for polynomial and Chebyshev interpolation; Lebesgue constants, barycentric formula, and the geometric convergence picture are developed from scratch. Freely available at <span class="ot">&lt;https://people.maths.ox.ac.uk/trefethen/ATAP/&gt;</span>.</span>
+<span id="cb3-177"><a href="#cb3-177" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Berrut, Jean-Paul &amp; Lloyd N. Trefethen.** "Barycentric Lagrange Interpolation." *SIAM Review* 46(3):501–517, 2004. The standard reference for the barycentric form — stable evaluation at arbitrary degree.</span>
+<span id="cb3-178"><a href="#cb3-178" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Burden, Richard L. &amp; J. Douglas Faires.** *Numerical Analysis*. Cengage, 10th ed. 2016. Chapter 3 covers Lagrange, Newton, splines with error bounds and worked examples at the right level for a first course.</span>
+<span id="cb3-179"><a href="#cb3-179" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Quarteroni, Alfio, Riccardo Sacco &amp; Fausto Saleri.** *Numerical Mathematics*. Springer, 2nd ed. 2007. Chapter 8 for interpolation theory including multivariate.</span>
+<span id="cb3-180"><a href="#cb3-180" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**de Boor, Carl.** *A Practical Guide to Splines*, revised ed. Springer, 2001. The reference for splines; much more than you need for a cubic, but essential if you go to higher-order or tensor-product splines.</span>
+<span id="cb3-181"><a href="#cb3-181" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**SciPy documentation.** <span class="in">`scipy.interpolate`</span> reference: <span class="ot">&lt;https://docs.scipy.org/doc/scipy/reference/interpolate.html&gt;</span>. The API we use here.</span>
+<span id="cb3-182"><a href="#cb3-182" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-183"><a href="#cb3-183" aria-hidden="true" tabindex="-1"></a><span class="fu">## Next</span></span>
+<span id="cb3-184"><a href="#cb3-184" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-185"><a href="#cb3-185" aria-hidden="true" tabindex="-1"></a>→ <span class="co">[</span><span class="ot">Lecture 4 · Numerical integration</span><span class="co">](04-integration.qmd)</span> — quadrature as polynomial interpolation integrated in closed form, Gauss nodes revisited, and why adaptive quadrature usually wins.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->
 <footer class="footer">
