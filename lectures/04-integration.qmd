@@ -1,59 +1,237 @@
 ---
 title: "4 · Numerical integration"
-subtitle: "Quadrature rules, adaptive strategies, and when Monte Carlo wins"
+subtitle: "Trapezoidal, Simpson, Gauss–Legendre, adaptive quadrature — and when Monte Carlo wins"
+description: "Quadrature from Newton–Cotes through Gauss–Legendre with derived error bounds, adaptive strategies behind scipy.integrate.quad, and the crossover where Monte Carlo beats product rules in high dimension."
 ---
 
-::: {.callout-warning}
-### Status
-Draft outline — full content to follow.
-:::
+## What you'll get from this lecture
 
-## The problem
+By the end of this page you'll be able to:
 
-Compute $\int_a^b f(x) \, dx$ when the antiderivative is unknown or inconvenient. Three families of methods, ordered by sophistication.
+- Derive the composite trapezoidal and Simpson error bounds from the interpolation error of [Lecture 3](03-interpolation.qmd) and pick a step size $h$ to meet a target tolerance.
+- State why $n$-point Gauss–Legendre is exact on polynomials of degree $\le 2n - 1$ and locate the nodes as roots of Legendre polynomials.
+- Use `scipy.integrate.quad` as the default and know what it does under the hood (adaptive Gauss–Kronrod).
+- Recognise the crossover in dimension $d$ where tensor-product quadrature loses to Monte Carlo and act accordingly.
 
-## Newton–Cotes (closed forms)
+## The setup
 
-Approximate $f$ by a polynomial through equally spaced nodes, integrate the polynomial exactly.
+We want to compute
+$$
+I(f) = \int_a^b f(x)\, dx
+$$
+when the antiderivative is unknown or inconvenient. Every quadrature rule we will see is a linear functional
+$$
+Q_n(f) = \sum_{k=0}^{n} w_k f(x_k),
+$$
+specified by nodes $x_k \in [a, b]$ and weights $w_k$. Three families: Newton–Cotes (equispaced nodes, interpolate and integrate), Gauss quadrature (choose nodes to maximise exactness), adaptive strategies (refine where the error is).
 
-- **Trapezoidal rule**: error $O(h^2)$ for smooth $f$.
-- **Simpson's rule**: error $O(h^4)$. Free lunch over trapezoidal.
-- **Simpson's 3/8 and higher**: diminishing returns, numerical stability worse.
+## Newton–Cotes
+
+Fix $n + 1$ equispaced nodes $x_k = a + k h$ with $h = (b-a)/n$. Interpolate $f$ at these nodes by a polynomial $p_n$ of degree $\le n$ and set $Q_n(f) = \int_a^b p_n(x)\, dx$. The weights are
+$$
+w_k = \int_a^b \ell_k(x)\, dx,
+$$
+where $\ell_k$ is the $k$-th Lagrange cardinal polynomial. By construction $Q_n$ is exact on polynomials of degree $\le n$.
+
+### Trapezoidal rule
+
+Take $n = 1$: linear interpolation on $[a, b]$ gives
+$$
+Q_1(f) = \frac{b - a}{2}\bigl(f(a) + f(b)\bigr).
+$$
+Over a single interval this is poor. The **composite trapezoidal rule** on $n$ subintervals of width $h = (b-a)/n$ is
+$$
+T_n(f) = h \left( \tfrac{1}{2} f(x_0) + f(x_1) + \cdots + f(x_{n-1}) + \tfrac{1}{2} f(x_n) \right).
+$$
+
+**Error bound.** Assume $f \in C^2([a, b])$. On a single subinterval $[x_i, x_{i+1}]$, the interpolation error formula from [Lecture 3](03-interpolation.qmd) gives
+$$
+f(x) - p_1(x) = \tfrac{1}{2} f''(\xi_i(x)) (x - x_i)(x - x_{i+1}).
+$$
+Integrating over $[x_i, x_{i+1}]$ and using the mean-value theorem for integrals (the factor $(x - x_i)(x - x_{i+1})$ does not change sign),
+$$
+\int_{x_i}^{x_{i+1}} f(x)\, dx - \tfrac{h}{2}(f(x_i) + f(x_{i+1})) = -\frac{h^3}{12} f''(\eta_i)
+$$
+for some $\eta_i \in (x_i, x_{i+1})$. Summing over all $n$ subintervals and using an intermediate-value argument,
+$$
+\boxed{\quad I(f) - T_n(f) = -\frac{(b-a)\, h^2}{12}\, f''(\eta) \quad \implies \quad |I(f) - T_n(f)| \le \frac{(b-a)\, h^2}{12} \max_{[a,b]} |f''|. \quad}
+$$
+Trapezoidal is $O(h^2)$ globally — first-order improvement from doubling $n$ halves the error twice.
+
+### Simpson's rule
+
+Take $n = 2$: fit a quadratic through $x_0, x_1, x_2 = a, (a+b)/2, b$ and integrate. The weights work out to
+$$
+S(f) = \frac{h}{3}\bigl(f(x_0) + 4 f(x_1) + f(x_2)\bigr), \qquad h = \tfrac{b-a}{2}.
+$$
+
+A pleasant accident: Simpson's rule is *exact on cubics*, not just quadratics. The quadratic interpolant misses the cubic part of $f$, but the error over $[a, b]$ is an integral of an odd function about the midpoint, and integrates to zero.
+
+**Composite Simpson** on an even number $n$ of subintervals of width $h$:
+$$
+S_n(f) = \frac{h}{3}\!\left( f(x_0) + 4 \!\!\sum_{\text{odd } i} f(x_i) + 2 \!\!\sum_{\text{even } i \ne 0, n} f(x_i) + f(x_n) \right).
+$$
+
+**Error bound.** Assume $f \in C^4([a, b])$. The local (single pair of subintervals) error is $-(h^5/90) f^{(4)}(\xi)$; summing gives the global bound
+$$
+|I(f) - S_n(f)| \;\le\; \frac{(b - a)\, h^4}{180}\, \max_{[a, b]} |f^{(4)}|.
+$$
+Simpson is $O(h^4)$ globally — doubling $n$ cuts the error by sixteen.
 
 ```python
-from scipy.integrate import trapezoid, simpson
+import numpy as np
+from scipy.integrate import quad
+
+def composite_trap(f, a, b, n):
+    x = np.linspace(a, b, n + 1)
+    h = (b - a) / n
+    y = f(x)
+    return h * (0.5 * y[0] + y[1:-1].sum() + 0.5 * y[-1])
+
+def composite_simpson(f, a, b, n):
+    assert n % 2 == 0, "Simpson's rule needs an even number of subintervals"
+    x = np.linspace(a, b, n + 1)
+    h = (b - a) / n
+    y = f(x)
+    return (h / 3.0) * (y[0] + y[-1] + 4 * y[1:-1:2].sum() + 2 * y[2:-2:2].sum())
+
+f = lambda x: np.exp(-x ** 2)
+exact, _ = quad(f, 0, 1)
+for n in [4, 8, 16, 32, 64]:
+    print(f"n={n:3d}  trap err={abs(composite_trap(f, 0, 1, n) - exact):.3e}"
+          f"   simp err={abs(composite_simpson(f, 0, 1, n) - exact):.3e}")
+# n=  4  trap err=3.840e-03   simp err=3.125e-05
+# n=  8  trap err=9.585e-04   simp err=1.988e-06
+# ...
+# n= 64  trap err=1.497e-05   simp err=4.872e-10
 ```
 
-## Gauss quadrature
+Trapezoidal halves the error at each doubling (factor 4 per doubling since error is $O(h^2)$ and $h$ halves — hence factor 4); Simpson drops by 16. The observed ratios match.
 
-Choose node *positions* as well as weights. For smooth integrands, $n$-point Gauss–Legendre is exact on polynomials of degree $\le 2n-1$ — twice the degree of Newton–Cotes with $n$ points.
+**Higher-order Newton–Cotes.** Simpson's 3/8, Boole's, and beyond exist but are rarely used. For $n \ge 8$ some weights go negative, breaking catastrophic-cancellation safety (Isaacson & Keller, 1966). The right levers are adaptive refinement and Gauss nodes.
+
+## Gauss–Legendre quadrature
+
+Newton–Cotes fixes the nodes and solves for the weights. Gauss quadrature uses the extra freedom to choose both.
+
+**The idea.** With $n$ nodes and $n$ weights we have $2n$ parameters. Impose exactness on $1, x, x^2, \ldots, x^{2n-1}$ — a system of $2n$ equations. If a consistent choice exists, the rule is exact on polynomials of degree $\le 2n - 1$ — double what Newton–Cotes gets with the same number of evaluations.
+
+**Theorem (Gauss).** For each $n \ge 1$ there is a unique set of nodes $x_1, \ldots, x_n \in (-1, 1)$ and positive weights $w_1, \ldots, w_n$ such that
+$$
+\int_{-1}^{1} p(x)\, dx = \sum_{k=1}^n w_k p(x_k) \qquad \forall p \in \mathcal{P}_{2n-1}.
+$$
+The nodes are the roots of the **Legendre polynomial** $P_n$ (the degree-$n$ orthogonal polynomial on $[-1, 1]$ with respect to the uniform weight), and the weights are
+$$
+w_k = \frac{2}{(1 - x_k^2) [P_n'(x_k)]^2}.
+$$
+
+**Proof idea.** Given $p \in \mathcal{P}_{2n-1}$, divide by $P_n$: $p = P_n q + r$ with $\deg q, \deg r \le n - 1$. Then $\int p = \int r$ because $P_n \perp \mathcal{P}_{n-1}$. The quadrature is chosen exact on $\mathcal{P}_{n-1}$, so $\sum_k w_k r(x_k) = \int r$. And $\sum_k w_k P_n(x_k) q(x_k) = 0$ since $P_n$ vanishes at the nodes. Hence $\sum_k w_k p(x_k) = \int p$. $\blacksquare$
+
+**Error bound.** For $f \in C^{2n}([-1, 1])$ (Davis & Rabinowitz, *Methods of Numerical Integration*, 1984),
+$$
+\int_{-1}^1 f(x)\, dx - \sum_{k=1}^n w_k f(x_k) \;=\; \frac{2^{2n+1}(n!)^4}{(2n+1)[(2n)!]^3}\, f^{(2n)}(\xi).
+$$
+For analytic $f$ this decays faster than any polynomial rate in $n$ — convergence is geometric in the number of nodes.
 
 ```python
-from scipy.integrate import fixed_quad   # Gauss-Legendre
-I, _ = fixed_quad(f, a, b, n=10)
+from scipy.integrate import fixed_quad
+import numpy as np
+
+f = lambda x: np.exp(-x ** 2)
+for n in [3, 5, 8, 12]:
+    I, _ = fixed_quad(f, 0.0, 1.0, n=n)
+    print(f"Gauss-Legendre n={n:2d}: I={I:.14f}")
+# Gauss-Legendre n= 8: matches scipy.quad to ~14 digits
 ```
+
+SciPy exposes the raw rule via `scipy.integrate.fixed_quad` (fixed number of nodes) or the nodes and weights themselves via `numpy.polynomial.legendre.leggauss`. Shifting to a general interval $[a, b]$ uses $x = \tfrac{a+b}{2} + \tfrac{b-a}{2}\, \tilde x$, with weights multiplied by $\tfrac{b-a}{2}$.
 
 ## Adaptive quadrature
 
-Split the interval; estimate the error on each subinterval; refine where the error is largest. `scipy.integrate.quad` is Fortran QUADPACK — adaptive, robust, usually the right default.
+For a function that is smooth in some regions and spiky in others, a fixed step size is wasteful: the hard region sets $h$, and most of the evaluations go to oversampling the easy regions.
+
+**Adaptive refinement.** Split $[a, b]$ into subintervals. On each subinterval, compute two quadrature estimates — a cheap one and a more accurate one — and use their difference as a local error estimator. If the estimated error exceeds a fraction of the tolerance, bisect that subinterval and recurse. Otherwise, accept.
+
+`scipy.integrate.quad` wraps the Fortran library **QUADPACK** (Piessens et al., 1983). It uses the **Gauss–Kronrod rule**: an $n$-point Gauss rule plus $n + 1$ interleaved nodes that extend it to a $(2n+1)$-point rule exact on polynomials of degree $\le 3n + 1$. Both estimates use the same evaluations — the interleaved nodes are chosen so the Gauss and Kronrod formulas share $n$ function values. The Gauss–Kronrod pair gives a quadrature result and a credible error estimate in one evaluation stroke.
 
 ```python
+import numpy as np
 from scipy.integrate import quad
-I, err_est = quad(f, a, b)
+
+# A benign smooth integrand
+I, err = quad(lambda x: np.exp(-x ** 2), 0, 1)
+print(f"I = {I:.12f}   reported err = {err:.3e}")
+# I = 0.746824132812   reported err ≈ 8e-15
+
+# An oscillatory integrand — adaptive refinement finds the hard region
+I, err = quad(lambda x: np.sin(100 * x) / x, 0.01, 1)
+print(f"oscillatory: I = {I:.6f}   err = {err:.3e}")
+
+# A singularity at an endpoint — quad handles with the 'points' hint or a change of variable
+# For 1/sqrt(x) on (0, 1]:
+I, err = quad(lambda x: 1 / np.sqrt(x), 0, 1)
+print(f"1/sqrt(x) on (0,1]: I = {I:.6f} (exact = 2)   err = {err:.3e}")
 ```
 
-## When Monte Carlo wins
+**When quad is wrong.** QUADPACK assumes smoothness within each subinterval. For known singularities, pass their locations via `points=[...]`. For oscillatory integrands with a known frequency, use `weight='sin'` / `'cos'`. For non-finite integrands, reparametrise first.
 
-- **High dimension.** Quadrature has error $O(n^{-p/d})$ in $d$ dimensions; Monte Carlo has $O(n^{-1/2})$ regardless of $d$. For $d \gtrsim 5$, MC is already competitive; for $d \gtrsim 10$, MC dominates.
-- **Discontinuous or badly behaved integrands.** Adaptive quadrature can thrash; MC degrades gracefully.
-- **Expectation computations in ML** (variational inference, RL returns): MC + importance sampling is the only game in town.
+## Multi-dimensional integration
+
+A **tensor-product** rule combines a 1-D Gauss rule in each coordinate: $n^d$ nodes on a $d$-dimensional grid. For a smooth $f$ the error in terms of total evaluations $N = n^d$ is $O(N^{-p/d})$ — the exponent degrades linearly in $d$. For $p = 2$ (trapezoidal) and $d = 10$, that's $O(N^{-1/5})$: barely any convergence.
+
+**Monte Carlo.** Draw $N$ i.i.d. $X_i \sim \text{Uniform}([a, b]^d)$. The unbiased estimator
+$$
+\hat I_N = \frac{\prod_j (b_j - a_j)}{N} \sum_{i=1}^N f(X_i), \qquad \mathrm{SE}(\hat I_N) = \frac{\sigma(f)}{\sqrt{N}} \prod_j (b_j - a_j)
+$$
+converges at $O(N^{-1/2})$ regardless of $d$ — controlled only by $\sigma(f) = \mathrm{Var}(f(X))^{1/2}$.
 
 ```python
-# Simple Monte Carlo estimate of ∫_0^1 f(x) dx
-samples = np.random.random(10_000)
-I_mc = np.mean(f(samples))
+rng = np.random.default_rng(42)
+def mc_integrate(f, a, b, N):
+    a, b = np.atleast_1d(a), np.atleast_1d(b)
+    X = rng.uniform(a, b, size=(N, a.size))
+    vol = np.prod(b - a)
+    vals = np.apply_along_axis(f, 1, X)
+    return vol * vals.mean(), vol * vals.std(ddof=1) / np.sqrt(N)
+
+f = lambda x: np.exp(-0.5 * (x ** 2).sum())        # 10-D Gaussian-like
+I, se = mc_integrate(f, [0]*10, [1]*10, N=100_000)
+print(f"MC 10-D: I = {I:.6f} ± {se:.6f}")
 ```
+
+**Crossover.** Tensor Simpson wins at $d \le 3$, is competitive at $d = 4$, and loses badly for $d \ge 6$. Monte Carlo with variance reduction (importance sampling, control variates, stratified sampling) dominates for $d \gtrsim 5$. **Quasi–Monte Carlo** (Sobol', Halton — `scipy.stats.qmc`) gives $O((\log N)^d / N)$ for smooth integrands of bounded variation, intermediate between MC and tensor-product rules.
+
+## Pitfalls
+
+1. **Over-integrating.** `scipy.integrate.quad` typically needs 20–50 evaluations for 13-digit accuracy on a well-behaved integrand. Spending $n = 10^4$ Simpson evaluations "to be safe" wastes time and adds round-off noise.
+2. **Endpoint singularities.** Trapezoidal and Simpson assume finite derivatives up to the relevant order. For $f(x) = x^{-1/2}$ the integral exists but the rules don't converge at the advertised rate. Reparametrise ($x = u^2$ here) or pass `points=[...]` to `quad`.
+3. **Oscillatory integrands.** Equispaced rules on $\int \sin(\omega x) g(x)\, dx$ with large $\omega$ need $h \ll 1/\omega$. Use `quad(..., weight='sin', wvar=omega)` or Filon's method.
+4. **Infinite intervals.** `quad` accepts `b=np.inf`; truncating by hand loses the tail.
+5. **Method mismatch.** Composite Simpson on a function with a jump converges at $O(h)$, not $O(h^4)$. The derivation assumes $C^4$; Simpson doesn't verify. Check smoothness.
+
+## Which method, when
+
+| Integrand | Dimension | Reach for |
+|---|---|---|
+| Smooth, finite interval | 1 | `scipy.integrate.quad` |
+| Smooth, known period / parity | 1 | Gauss–Legendre at $n \sim 10$–$20$ |
+| Smooth, tabulated $(x_i, y_i)$ | 1 | `scipy.integrate.simpson` or `trapezoid` |
+| Oscillatory | 1 | `quad(..., weight='sin'/'cos')` |
+| Singular endpoint | 1 | Reparametrise, then `quad` |
+| Smooth | 2–4 | Tensor-product Gauss–Legendre, or `scipy.integrate.dblquad` / `tplquad` |
+| Smooth | $\ge 5$ | Monte Carlo + importance sampling, or Quasi-MC |
+| Expectation in a model | any | Monte Carlo (potentially with control variates or MCMC) |
+
+## References
+
+- **Davis, Philip J. & Philip Rabinowitz.** *Methods of Numerical Integration*, 2nd ed. Academic Press, 1984; reissued Dover, 2007. The classical reference for quadrature in one and several dimensions.
+- **Piessens, Robert, Elise de Doncker-Kapenga, Christoph W. Überhuber & David K. Kahaner.** *QUADPACK: A Subroutine Package for Automatic Integration*. Springer, 1983. The algorithms behind `scipy.integrate.quad`.
+- **Trefethen, Lloyd N.** *Approximation Theory and Approximation Practice*, extended edition. SIAM, 2019. Chapter 19 on Clenshaw–Curtis and Gauss quadrature; convergence pictures in terms of analyticity.
+- **Burden, Richard L. & J. Douglas Faires.** *Numerical Analysis*. Cengage, 10th ed. 2016. Chapter 4 for Newton–Cotes, Gauss, and composite rules with error analyses.
+- **Quarteroni, Alfio, Riccardo Sacco & Fausto Saleri.** *Numerical Mathematics*. Springer, 2nd ed. 2007. Chapter 9 for a modern treatment including adaptive and multidimensional quadrature.
+- **Caflisch, Russel E.** "Monte Carlo and quasi-Monte Carlo methods." *Acta Numerica*, 7:1–49, 1998. The canonical survey of MC and QMC convergence.
+- **SciPy documentation.** `scipy.integrate` reference: <https://docs.scipy.org/doc/scipy/reference/integrate.html>.
 
 ## Next
 
-→ [Lecture 5 · Numerical ODEs](05-odes.qmd)
+→ [Lecture 5 · Numerical ODEs](05-odes.qmd) — initial-value problems, where quadrature gives way to time-stepping and the stability picture takes over.

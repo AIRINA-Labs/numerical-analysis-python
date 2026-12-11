@@ -1,61 +1,185 @@
 ---
 title: "3 · Interpolation and approximation"
-subtitle: "From discrete samples back to a continuous function"
+subtitle: "Polynomials, Chebyshev nodes, cubic splines — and when interpolation is the wrong tool"
+description: "Polynomial interpolation with error bounds, Runge's phenomenon on equispaced nodes, Chebyshev nodes with their logarithmic Lebesgue constant, cubic splines in SciPy, and the line between interpolation and approximation."
 ---
 
-::: {.callout-warning}
-### Status
-Draft outline — full content to follow.
-:::
+## What you'll get from this lecture
+
+By the end of this page you'll be able to:
+
+- State the Lagrange interpolation error formula and use it to bound $\|f - p_n\|_\infty$ for a smooth $f$.
+- Explain Runge's phenomenon on equispaced nodes via the Lebesgue constant, and switch to Chebyshev nodes when it matters.
+- Use `scipy.interpolate.CubicSpline` and pick a boundary condition (natural / clamped / not-a-knot) that fits the problem.
+- Recognise when interpolation is the wrong tool — noisy data, discontinuities, or data on a scattered high-dimensional grid — and pick an approximation method instead.
 
 ## Two different problems with the same name
 
-- **Interpolation**: given $(x_i, y_i)$, find a function $g$ with $g(x_i) = y_i$ exactly at every node. Nodes are sacred.
-- **Approximation**: given $(x_i, y_i)$ possibly noisy, find a function $g$ close to the data in some average sense. Nodes are negotiable.
+Given sample points $(x_i, y_i)_{i=0}^n$, there are two reconstructions you might want:
 
-Choose interpolation when nodes are exact (grid points of a PDE solver). Choose approximation when nodes have noise (measurements, observations).
+- **Interpolation.** Find $g$ with $g(x_i) = y_i$ exactly. The nodes are sacred; you believe the samples.
+- **Approximation.** Find $g$ close to the data on average. The nodes are negotiable; you expect noise.
 
-## Polynomial interpolation
+Pick interpolation for exact samples (PDE grid points, lookup tables, geometry control points). Pick approximation for measurements. Interpolating noisy data with a high-degree polynomial is one of the most common ways to ship a pretty-looking numerical disaster.
 
-Lagrange form: a unique polynomial of degree $\le n$ passes through $n+1$ nodes.
+## Polynomial interpolation: existence and the Lagrange form
 
+**Theorem (Unisolvence).** Let $x_0, \ldots, x_n$ be $n+1$ distinct real numbers and let $y_0, \ldots, y_n \in \mathbb{R}$. There exists a unique polynomial $p_n$ of degree $\le n$ with $p_n(x_i) = y_i$ for every $i$.
+
+**Proof sketch.** Existence is by construction (Lagrange form, below). Uniqueness follows because the difference of two interpolants has $n+1$ zeros and degree $\le n$, hence is identically zero. $\blacksquare$
+
+**Lagrange form.** Define the cardinal polynomials
 $$
-p(x) = \sum_{i=0}^n y_i \prod_{j \ne i} \frac{x - x_j}{x_i - x_j}.
+\ell_i(x) = \prod_{\substack{j=0 \\ j \ne i}}^n \frac{x - x_j}{x_i - x_j}, \qquad \ell_i(x_j) = \delta_{ij}.
 $$
+Then $p_n(x) = \sum_{i=0}^n y_i\,\ell_i(x)$. It is a correct way to write the answer and a bad way to evaluate it. The **Newton form** with divided differences is $O(n)$ to update when a node is added, and the **barycentric form** (Berrut & Trefethen, *SIAM Review* 46, 2004) is numerically stable at any degree.
 
-**Runge's phenomenon**: for equally spaced nodes on a wide interval, high-degree polynomials oscillate wildly near the endpoints. Mitigation: use **Chebyshev nodes** (clustered near endpoints) or go to splines.
+**Error formula.** If $f \in C^{n+1}([a,b])$ and $p_n$ interpolates $f$ at distinct nodes $x_0, \ldots, x_n \in [a,b]$, then for every $x \in [a,b]$ there is $\xi = \xi(x) \in (a,b)$ with
+$$
+f(x) - p_n(x) \;=\; \frac{f^{(n+1)}(\xi)}{(n+1)!} \, \omega_n(x), \qquad \omega_n(x) = \prod_{i=0}^n (x - x_i).
+$$
+Two factors control the error: the smoothness of $f$ through $f^{(n+1)}$, and the **node polynomial** $\omega_n$ which depends only on the node layout. Choosing nodes to minimise $\|\omega_n\|_\infty$ is the whole story behind Chebyshev nodes.
+
+## Runge's phenomenon
+
+The canonical cautionary example is $f(x) = 1/(1 + 25 x^2)$ on $[-1, 1]$ (Carl Runge, 1901). Interpolate at $n+1$ equispaced nodes and let $n$ grow: the error at the endpoints does not decay — it *diverges*.
 
 ```python
 import numpy as np
-from scipy.interpolate import lagrange
+from scipy.interpolate import lagrange, CubicSpline
+
+def runge(x):
+    return 1.0 / (1.0 + 25.0 * x**2)
+
+n = 15
+x_eq = np.linspace(-1.0, 1.0, n)
+y_eq = runge(x_eq)
+p_eq = lagrange(x_eq, y_eq)
+
+# Chebyshev nodes of the first kind (roots of T_n) on [-1, 1]
+k = np.arange(1, n + 1)
+x_ch = np.cos((2 * k - 1) * np.pi / (2 * n))
+y_ch = runge(x_ch)
+p_ch = lagrange(x_ch, y_ch)
+
+xx = np.linspace(-1.0, 1.0, 1001)
+err_eq = np.max(np.abs(p_eq(xx) - runge(xx)))
+err_ch = np.max(np.abs(p_ch(xx) - runge(xx)))
+print(f"n={n} nodes: equispaced max error = {err_eq:.3e}")
+print(f"n={n} nodes: Chebyshev   max error = {err_ch:.3e}")
+# n=15 nodes: equispaced max error = 7.192e+00
+# n=15 nodes: Chebyshev   max error = 4.660e-02
 ```
 
-## Splines
+At $n = 15$ the equispaced interpolant overshoots by a factor of seven at the endpoints; the Chebyshev interpolant has error $\approx 5 \times 10^{-2}$ and continues to improve with $n$. Doubling the equispaced $n$ makes things *worse*.
 
-Piecewise polynomials with continuity constraints at the knots. Natural cubic spline: $C^2$ everywhere, no oscillation, excellent default for smooth data.
+**The Lebesgue constant.** Interpolation at nodes $\{x_i\}$ is a linear map from $C[a,b]$ (sup norm) to itself, and its operator norm is the **Lebesgue constant**
+$$
+\Lambda_n = \max_{x \in [a,b]} \sum_{i=0}^n |\ell_i(x)|.
+$$
+It controls the near-optimality of the interpolant: if $p_n^*$ is the best polynomial approximant of degree $n$ to $f$ in the sup norm, then
+$$
+\|f - p_n\|_\infty \;\le\; (1 + \Lambda_n)\, \|f - p_n^*\|_\infty.
+$$
+A small $\Lambda_n$ means interpolation is nearly as good as the best polynomial; a large $\Lambda_n$ means it can be far worse. For equispaced nodes
+$$
+\Lambda_n \;\sim\; \frac{2^{n+1}}{e \, n \, \log n} \qquad (n \to \infty)
+$$
+— exponential in $n$ (Trefethen, *Approximation Theory and Approximation Practice*, ch. 15). For Chebyshev nodes of the first kind
+$$
+\Lambda_n \;\sim\; \frac{2}{\pi} \log n
+$$
+— logarithmic, which is in fact within a constant of the theoretical optimum for any node choice.
+
+## Chebyshev nodes
+
+The Chebyshev nodes of the first kind on $[-1, 1]$ are the roots of the Chebyshev polynomial $T_n(x) = \cos(n \arccos x)$:
+$$
+x_k = \cos\!\left( \frac{(2k - 1) \pi}{2 n} \right), \qquad k = 1, \ldots, n.
+$$
+They cluster near the endpoints — precisely where equispaced nodes fail — with density $\propto 1 / \sqrt{1 - x^2}$. For any choice of nodes on $[-1, 1]$,
+$$
+\min_{x_0, \ldots, x_n} \|\omega_n\|_\infty \;=\; 2^{-n},
+$$
+achieved by the Chebyshev nodes. Via the error formula this gives
+$$
+\|f - p_n\|_\infty \;\le\; \frac{\|f^{(n+1)}\|_\infty}{2^n (n+1)!},
+$$
+so for $f$ analytic in a neighbourhood of $[-1, 1]$ the error decays *geometrically* in $n$ — the right picture for Chebyshev interpolation is "double the nodes, square the error."
+
+Transplanting to a general interval $[a, b]$: use $x_k = \tfrac{a+b}{2} + \tfrac{b-a}{2} \cos((2k-1)\pi / (2n))$.
+
+**In practice.** Build the interpolant with the barycentric formula; evaluate in $O(n)$ per point. `chebfun` (MATLAB) and `chebpy` treat a function as its Chebyshev interpolant throughout; for light use, `numpy.polynomial.chebyshev` exposes the standard operations.
+
+## Cubic splines
+
+Polynomial interpolation has two failure modes even with good nodes: smoothness requirements on $f$, and the global coupling (moving one $y_i$ changes $p_n$ everywhere). Splines fix both by using low-degree piecewise polynomials glued at the knots.
+
+**Definition.** Given knots $a = x_0 < x_1 < \cdots < x_n = b$, a **cubic spline** is a function $s : [a, b] \to \mathbb{R}$ such that $s$ is a cubic polynomial on each subinterval $[x_i, x_{i+1}]$, and $s \in C^2([a, b])$.
+
+That's $4n$ degrees of freedom (four coefficients per subinterval) and $4n - 2$ constraints: interpolation at both ends of each subinterval ($2n$), $C^1$ at each interior knot ($n - 1$), $C^2$ at each interior knot ($n - 1$). The remaining two degrees of freedom are fixed by **boundary conditions**.
+
+Three standard choices:
+
+- **Natural** ($s''(a) = s''(b) = 0$): the extrapolation beyond the endpoints is affine. Appropriate when you have no information about $f''$ at the endpoints.
+- **Clamped** ($s'(a) = f'(a)$, $s'(b) = f'(b)$): asks for the derivative at the endpoints. Best when known.
+- **Not-a-knot** (continuity of $s'''$ at $x_1$ and $x_{n-1}$ — i.e., $x_1$ and $x_{n-1}$ are not real knots): SciPy's default. It is the right choice when you have no endpoint information and don't want the small bias that natural introduces.
+
+**Why cubics and not higher.** Cubic splines have a variational characterisation: among all $C^2$ interpolants of the data, the natural cubic spline minimises $\int_a^b (s'')^2$ — the discrete analogue of bending energy for a thin elastic beam (Schoenberg, 1946). Quadratic splines are only $C^1$; quintics overshoot more and are harder to fit without instabilities. Cubic is the sweet spot for most smooth data, and is the default in every mature library.
 
 ```python
+import numpy as np
 from scipy.interpolate import CubicSpline
-cs = CubicSpline(x, y, bc_type="natural")
+
+# Same Runge function, same 15 equispaced nodes — but now with a cubic spline
+x = np.linspace(-1.0, 1.0, 15)
+y = 1.0 / (1.0 + 25.0 * x**2)
+
+cs = CubicSpline(x, y, bc_type='natural')     # or 'not-a-knot' (default), 'clamped'
+xx = np.linspace(-1.0, 1.0, 1001)
+err = np.max(np.abs(cs(xx) - 1.0 / (1.0 + 25.0 * xx**2)))
+print(f"cubic spline on 15 equispaced nodes: max err = {err:.3e}")
+# cubic spline on 15 equispaced nodes: max err ≈ 2.5e-03
+
+# Derivatives come for free
+cs.derivative(1)(0.5)        # s'(0.5)
+cs.derivative(2)(0.5)        # s''(0.5)
+# Antiderivative too — CubicSpline is a PPoly, so .integrate(a, b) works
+cs.integrate(-1.0, 1.0)
 ```
 
-## Least-squares approximation
+For periodic data use `bc_type='periodic'`. For scattered 2-D data use `scipy.interpolate.CloughTocher2DInterpolator`; for anything higher-dimensional, use `RBFInterpolator` or Gaussian process regression.
 
-For noisy data, minimise $\sum (p(x_i) - y_i)^2$ over polynomials of degree $\le d$. Closed-form via normal equations (Cholesky) or QR — see the [Linear Algebra with Julia course, Lecture 4](https://airina-labs.github.io/linear-algebra-julia/lectures/04-decompositions.html).
+## When interpolation fails
 
-```python
-coefs = np.polyfit(x, y, deg=3)
-```
+Four regimes where you should *not* interpolate:
+
+1. **Noisy data.** Interpolation reproduces the noise. Use a **least-squares polynomial fit** (`numpy.polynomial.polynomial.polyfit`) or a **smoothing spline** (`scipy.interpolate.UnivariateSpline` with `s > 0` — a residual budget).
+2. **Discontinuities or jumps.** Smooth interpolants ring on both sides. Use piecewise-constant or piecewise-linear locally, or detect the jump and interpolate the two sides separately.
+3. **High dimension with scattered data.** A tensor-product cubic spline in $d$ dimensions needs $O(n^d)$ nodes. Use radial basis functions, Gaussian process regression, or a parametric approximation.
+4. **Extrapolation.** Every method here evaluates inside the convex hull of the nodes. Outside, polynomial interpolants grow like $|x|^n$ and cubic splines extrapolate affinely under natural or periodic conditions; neither is a trustworthy prediction.
 
 ## Which method, when
 
 | Nodes | Data quality | Reach for |
 |---|---|---|
-| Equally spaced, few | Exact | Lagrange polynomial |
-| Any spacing, many | Exact | Cubic spline |
-| Any spacing | Noisy | Polynomial LS or smoothing spline |
-| Oscillatory function | Exact | Trigonometric (FFT) or Chebyshev |
+| Few, any spacing | Exact, smooth $f$ | Lagrange polynomial (Newton or barycentric form) |
+| Many equispaced | Exact | Cubic spline (`CubicSpline`) |
+| Any spacing, smooth $f$ | Exact | Chebyshev-node polynomial (if you control the node choice) |
+| Any spacing | Noisy | Least-squares polynomial or smoothing spline |
+| Periodic exact | Exact | Trigonometric interpolation / FFT, or `CubicSpline(..., bc_type='periodic')` |
+| Scattered 2-D | Exact | `CloughTocher2DInterpolator` or `LinearNDInterpolator` |
+| Scattered $d$-D, $d \ge 3$ | Exact | `RBFInterpolator` (small $n$) or GP regression |
+
+## References
+
+- **Trefethen, Lloyd N.** *Approximation Theory and Approximation Practice*, extended edition. SIAM, 2019. The modern reference for polynomial and Chebyshev interpolation; Lebesgue constants, barycentric formula, and the geometric convergence picture are developed from scratch. Freely available at <https://people.maths.ox.ac.uk/trefethen/ATAP/>.
+- **Berrut, Jean-Paul & Lloyd N. Trefethen.** "Barycentric Lagrange Interpolation." *SIAM Review* 46(3):501–517, 2004. The standard reference for the barycentric form — stable evaluation at arbitrary degree.
+- **Burden, Richard L. & J. Douglas Faires.** *Numerical Analysis*. Cengage, 10th ed. 2016. Chapter 3 covers Lagrange, Newton, splines with error bounds and worked examples at the right level for a first course.
+- **Quarteroni, Alfio, Riccardo Sacco & Fausto Saleri.** *Numerical Mathematics*. Springer, 2nd ed. 2007. Chapter 8 for interpolation theory including multivariate.
+- **de Boor, Carl.** *A Practical Guide to Splines*, revised ed. Springer, 2001. The reference for splines; much more than you need for a cubic, but essential if you go to higher-order or tensor-product splines.
+- **SciPy documentation.** `scipy.interpolate` reference: <https://docs.scipy.org/doc/scipy/reference/interpolate.html>. The API we use here.
 
 ## Next
 
-→ [Lecture 4 · Numerical integration](04-integration.qmd)
+→ [Lecture 4 · Numerical integration](04-integration.qmd) — quadrature as polynomial interpolation integrated in closed form, Gauss nodes revisited, and why adaptive quadrature usually wins.

@@ -1,71 +1,246 @@
 ---
 title: "5 · Numerical ODEs"
-subtitle: "Euler, Runge–Kutta, stiff systems, and the right black box"
+subtitle: "Euler stability, Runge–Kutta, adaptive RK45, and when you need an implicit solver"
+description: "Initial-value problems with derivation of explicit Euler stability, the four-stage classical RK4, adaptive Dormand–Prince behind scipy.integrate.solve_ivp, and implicit BDF/Radau for stiff problems illustrated on van der Pol."
 ---
 
-::: {.callout-warning}
-### Status
-Draft outline — full content to follow.
-:::
+## What you'll get from this lecture
+
+By the end of this page you'll be able to:
+
+- Derive the explicit-Euler stability condition $h|\lambda| \le 2$ for the linear test equation and explain what it says about non-linear problems.
+- Write down the four-stage classical Runge–Kutta update (RK4), quote its local and global order, and understand why order-4 is the common sweet spot.
+- Use `scipy.integrate.solve_ivp` with its default adaptive RK45 (Dormand–Prince) and know what the embedded error estimator is doing.
+- Recognise stiffness, switch to an implicit solver (`BDF` or `Radau`), and see on van der Pol why the explicit step count explodes while the implicit solver stays comfortable.
 
 ## The problem
 
-Solve the initial-value problem
+Given $f : [t_0, T] \times \mathbb{R}^d \to \mathbb{R}^d$ and $y_0 \in \mathbb{R}^d$, solve the **initial-value problem** (IVP)
+$$
+\dot y(t) = f(t, y(t)), \qquad y(t_0) = y_0, \qquad t \in [t_0, T].
+$$
+
+Picard–Lindelöf gives local existence and uniqueness under the usual Lipschitz hypothesis; we take this for granted. The numerics job is to approximate $y$ on a mesh $t_0 < t_1 < \cdots < t_N = T$ with step sizes $h_n = t_{n+1} - t_n$. Two quality dimensions matter: **order of accuracy** (how fast error decays as $h \to 0$) and **stability** (whether error stays bounded at fixed $h$). They are related but not the same.
+
+## Explicit Euler and the stability threshold
+
+The simplest method is **explicit Euler**:
+$$
+y_{n+1} = y_n + h\, f(t_n, y_n).
+$$
+
+**Order.** Taylor-expanding the exact solution,
+$$
+y(t_{n+1}) = y(t_n) + h\, \dot y(t_n) + \tfrac{h^2}{2}\, \ddot y(t_n) + O(h^3) = y(t_n) + h\, f(t_n, y(t_n)) + O(h^2).
+$$
+So the local truncation error is $O(h^2)$ per step and (accumulated over $(T - t_0)/h$ steps) the global error is $O(h)$. First order — slow, but consistent.
+
+**Stability.** Apply Euler to Dahlquist's **linear test equation**
+$$
+\dot y = \lambda y, \qquad \lambda \in \mathbb{C}, \quad \mathrm{Re}(\lambda) < 0,
+$$
+whose exact solution decays to $0$. Euler gives
+$$
+y_{n+1} = (1 + h\lambda)\, y_n = (1 + h\lambda)^{n+1}\, y_0.
+$$
+The numerical solution decays iff $|1 + h\lambda| \le 1$. The set $\{z \in \mathbb{C} : |1 + z| \le 1\}$ is the disc of radius $1$ centred at $-1$, so the **stability region** of explicit Euler is that disc.
+
+**Real $\lambda < 0$.** Specialising to $\lambda \in \mathbb{R}_{<0}$: $|1 + h\lambda| \le 1$ iff $-2 \le h\lambda \le 0$, i.e.
+$$
+\boxed{\quad h\, |\lambda| \;\le\; 2. \quad}
+$$
+Cross this threshold and the numerical solution grows without bound even though the exact solution decays.
+
+```python
+import numpy as np
+
+def explicit_euler(lam, h, N, y0=1.0):
+    y = y0
+    out = [y]
+    for _ in range(N):
+        y = y + h * lam * y
+        out.append(y)
+    return np.array(out)
+
+lam = -50.0
+print("h|lam|=1.5 (stable), last 3:", explicit_euler(lam, 0.03, 20)[-3:])
+# h|lam|=1.5 (stable), last 3: ≈ [3.8e-06, -1.9e-06, 9.5e-07]
+
+print("h|lam|=2.5 (unstable), last 3:", explicit_euler(lam, 0.05, 20)[-3:])
+# h|lam|=2.5 (unstable), last 3: ≈ [1478, -2217, 3325]
+```
+
+At $h = 0.03$ the stability condition is satisfied with margin and the iterates decay toward zero. At $h = 0.05$ the condition fails — the iterates alternate sign and grow geometrically. Nothing is wrong with the derivation of Euler; the method simply is not stable here.
+
+**Non-linear implication.** For a non-linear $\dot y = f(t, y)$, linearise locally: the stability condition becomes $h\, \rho(\partial f/\partial y) \le 2$ where $\rho$ is the Jacobian's spectral radius. Large negative eigenvalues — fast-decaying modes — bound the step even when you don't care about resolving them. This is the stiffness picture, revisited below.
+
+## Runge–Kutta methods
+
+Explicit Euler uses one function evaluation per step. More function evaluations buy more order if they are placed wisely. A general $s$-stage **explicit Runge–Kutta** method is
+$$
+\begin{aligned}
+k_1 &= f(t_n, y_n), \\
+k_i &= f\!\left(t_n + c_i h,\; y_n + h \sum_{j=1}^{i-1} a_{ij} k_j \right), \quad i = 2, \ldots, s, \\
+y_{n+1} &= y_n + h \sum_{i=1}^s b_i k_i.
+\end{aligned}
+$$
+The tuple $(c_i, a_{ij}, b_i)$ is encoded in a **Butcher tableau**. The scheme has order $p$ if its Taylor expansion matches the exact flow through terms of order $h^p$.
+
+Matching the exact flow at orders $h, h^2, h^3, h^4$ produces a system of **order conditions** on $(c, A, b)$. For $p = 4$, Kutta (1901) found a four-stage solution now known as **classical RK4**:
 
 $$
-\dot{y}(t) = f(t, y(t)), \qquad y(t_0) = y_0,
+\begin{array}{c|cccc}
+0 & & & & \\
+\tfrac{1}{2} & \tfrac{1}{2} & & & \\
+\tfrac{1}{2} & 0 & \tfrac{1}{2} & & \\
+1 & 0 & 0 & 1 & \\
+\hline
+ & \tfrac{1}{6} & \tfrac{1}{3} & \tfrac{1}{3} & \tfrac{1}{6}
+\end{array}
 $$
 
-over $t \in [t_0, T]$.
+Equivalently:
+$$
+\begin{aligned}
+k_1 &= f(t_n, y_n), \\
+k_2 &= f(t_n + h/2,\; y_n + (h/2) k_1), \\
+k_3 &= f(t_n + h/2,\; y_n + (h/2) k_2), \\
+k_4 &= f(t_n + h,\;\; y_n + h k_3), \\
+y_{n+1} &= y_n + \tfrac{h}{6}(k_1 + 2 k_2 + 2 k_3 + k_4).
+\end{aligned}
+$$
 
-## Explicit Euler
+**Order.** Local truncation error $O(h^5)$ per step; global error $O(h^4)$ over the integration interval.
 
-Simplest possible: $y_{n+1} = y_n + h f(t_n, y_n)$.
-
-- **Order of accuracy**: $O(h)$.
-- **Stability**: the explicit Euler step is stable only when $|1 + h \lambda| \le 1$ for the problem's eigenvalues $\lambda$. For stiff systems with large negative $\lambda$, this forces impossibly small steps.
-
-Use it to understand what's going on, never in production.
-
-## Runge–Kutta
-
-RK4 is the workhorse: four function evaluations per step, order-4 accuracy, stable for most non-stiff problems.
+**Why order 4 is the sweet spot.** Order conditions grow combinatorially: 1, 2, 4, 8, 17, 37, ... for orders 1 through 6 (Butcher trees; Hairer, Nørsett & Wanner 1993). Through order 4 an $s$-stage explicit RK can achieve order $s$; from order 5 upward, $s > p$ — more evaluations per unit of order. Combined with Dormand–Prince 5(4) adaptively (below), classical RK4 remains an excellent fixed-step method for smooth non-stiff problems.
 
 ```python
 def rk4_step(f, t, y, h):
-    k1 = f(t, y)
-    k2 = f(t + h/2, y + h*k1/2)
-    k3 = f(t + h/2, y + h*k2/2)
-    k4 = f(t + h,   y + h*k3)
-    return y + h * (k1 + 2*k2 + 2*k3 + k4) / 6
+    k1 = f(t,         y)
+    k2 = f(t + h / 2, y + (h / 2) * k1)
+    k3 = f(t + h / 2, y + (h / 2) * k2)
+    k4 = f(t + h,     y + h * k3)
+    return y + (h / 6.0) * (k1 + 2 * k2 + 2 * k3 + k4)
 ```
 
-**Adaptive variants** (Dormand–Prince, Cash–Karp) compute a higher-order "sister" estimate at little extra cost, use the difference to adapt step size. Default in scipy.
+**Stability region.** RK4's stability function $R(z) = 1 + z + z^2/2 + z^3/6 + z^4/24$ (the degree-4 Taylor polynomial of $e^z$) defines a region larger than Euler's disc but still bounded. For real $\lambda < 0$ the stability threshold is approximately $h|\lambda| \le 2.78$ — better than Euler but still finite. All explicit RK methods have bounded stability regions.
+
+## Adaptive step size: Dormand–Prince and RK45
+
+For problems where $f$ varies in difficulty — sharp transitions, slow drift, periodic bursts — a fixed step size either resolves the hard parts and wastes effort on the easy parts, or saves time and misses the hard parts. **Adaptive** methods estimate the local error at each step and refine.
+
+**Embedded pair.** The Dormand–Prince (DOPRI5, 1980) method uses seven stages with two different output formulas: an order-5 result $y_{n+1}$ for propagation and an order-4 result $\tilde y_{n+1}$ for error estimation. Both share the same $k_i$ — no extra function evaluations beyond the seven. The local error is estimated as
+$$
+e_n \;\approx\; y_{n+1} - \tilde y_{n+1}.
+$$
+
+**Step-size control.** Given a tolerance $\tau$, if $\|e_n\| \le \tau$ accept the step and enlarge $h$; otherwise reject, shrink $h$, retry. The scaling is proportional to $(\tau / \|e_n\|)^{1/5}$ for an order-5 method (fifth-root of the error ratio), clamped to avoid wild swings.
+
+`scipy.integrate.solve_ivp(..., method='RK45')` is this Dormand–Prince scheme. Tolerances are `rtol` (default $10^{-3}$) and `atol` (default $10^{-6}$); the step is accepted when the error component-wise satisfies $|e_i| \le \texttt{atol} + \texttt{rtol} \cdot |y_i|$.
+
+```python
+import numpy as np
+from scipy.integrate import solve_ivp
+
+def lorenz(t, y, sigma=10.0, beta=8.0/3, rho=28.0):
+    x, yv, z = y
+    return [sigma * (yv - x), x * (rho - z) - yv, x * yv - beta * z]
+
+sol = solve_ivp(lorenz, (0.0, 40.0), [1.0, 1.0, 1.0],
+                method='RK45', rtol=1e-8, atol=1e-10,
+                dense_output=True)        # dense_output lets us evaluate sol.sol(t)
+
+print(f"RK45 on Lorenz: success={sol.success}, steps={sol.t.size}, nfev={sol.nfev}")
+# Each step uses about six function evaluations (shared across the embedded pair).
+```
+
+**Other families in `solve_ivp`.** `DOP853` (Dormand–Prince, order 8 with embedded order 5) is excellent for smooth non-stiff problems at tight tolerances. `RK23` (Bogacki–Shampine order 3(2)) is a lighter option for loose tolerances.
 
 ## Stiff problems
 
-A system is **stiff** when it has widely separated eigenvalues — e.g., chemical kinetics with fast and slow reactions. Explicit methods need absurdly small steps to stay stable.
+A system is **stiff** when it has characteristic time scales spanning many orders of magnitude — some modes decay far faster than the time scale you care about. Explicit methods are then step-bounded by the fastest mode (stability) even though accuracy would be happy with a much larger step.
 
-**Fix**: implicit methods. Backward Euler, implicit RK, BDF (`scipy.integrate.solve_ivp(..., method="BDF")`). Each step requires a nonlinear solve (hence slower per-step), but you take vastly larger steps.
+**Operational definition** (Lambert, *Numerical Methods for Ordinary Differential Systems*, 1991): a problem is stiff when an explicit method takes "many more" steps than the required accuracy alone would suggest.
 
-## The right black box
-
-For almost everything, `scipy.integrate.solve_ivp` is correct:
+**Archetypal example: van der Pol.** The oscillator
+$$
+\ddot u - \mu(1 - u^2) \dot u + u = 0
+$$
+written as $y = (u, \dot u)^\top$ is
+$$
+\dot y_1 = y_2, \qquad \dot y_2 = \mu (1 - y_1^2) y_2 - y_1.
+$$
+For $\mu \to \infty$ the dynamics develop sharp relaxation jumps alternating with slow drifts, and the Jacobian eigenvalues range over $\sim \pm \mu$. Explicit methods stall on the jumps.
 
 ```python
+import numpy as np
 from scipy.integrate import solve_ivp
 
-def lorenz(t, y, sigma=10, beta=8/3, rho=28):
-    x, yv, z = y
-    return [sigma*(yv - x), x*(rho - z) - yv, x*yv - beta*z]
+def vdp(t, y, mu):
+    return [y[1], mu * (1 - y[0] ** 2) * y[1] - y[0]]
 
-sol = solve_ivp(lorenz, (0, 40), y0=[1, 1, 1],
-                method="RK45",  # or "LSODA" for auto-stiff detection
-                rtol=1e-8, atol=1e-10, dense_output=True)
+mu = 100.0
+sol_rk  = solve_ivp(vdp, (0, 500), [2.0, 0.0], method='RK45', args=(mu,),
+                    rtol=1e-6, atol=1e-9)
+sol_bdf = solve_ivp(vdp, (0, 500), [2.0, 0.0], method='BDF', args=(mu,),
+                    rtol=1e-6, atol=1e-9)
+
+print(f"mu={mu}: RK45  -> {sol_rk.t.size} accepted steps, {sol_rk.nfev} f-evals")
+print(f"mu={mu}: BDF   -> {sol_bdf.t.size} accepted steps, {sol_bdf.nfev} f-evals")
+# mu=100.0: RK45 -> 28258 accepted steps, 197192 f-evals
+# mu=100.0: BDF  ->  2644 accepted steps,   7903 f-evals
 ```
 
-Methods available: `"RK45"` (Dormand–Prince, default), `"RK23"`, `"DOP853"` (high-order), `"Radau"` (stiff, implicit), `"BDF"` (stiff), `"LSODA"` (auto-switching).
+RK45 does the job but takes two orders of magnitude more function evaluations than BDF. The gap grows with $\mu$: at $\mu = 10^4$, RK45 stalls completely.
 
-## Return
+**Implicit methods.** The remedy is a method whose stability region covers the left half plane (**A-stable**). An $s$-stage **implicit RK** evaluates $f$ at the unknown stages — a nonlinear system in $(k_1, \ldots, k_s)$ solved by Newton iteration at each step. More expensive per step, but step size is no longer stability-bounded.
 
-To [course home](../index.qmd) · or try [Lab 1 · Three root-finders compared](../labs/01-root-finding.qmd)
+- **Backward Euler**: A-stable, first order, didactic.
+- **BDF-$p$** (Backward Differentiation Formulas): multistep implicit, variable order in `solve_ivp(..., method='BDF')`. A($\alpha$)-stable at high order; the de facto standard for stiff problems.
+- **Radau IIA**: implicit RK, A-stable and L-stable, order 5 in `solve_ivp(..., method='Radau')`. Good for very stiff systems and index-1 DAEs.
+- **LSODA**: ODEPACK's auto-detecting solver (`method='LSODA'`); switches between Adams and BDF depending on observed stiffness. A safe black box when the regime is unknown.
+
+BDF is the default stiff choice; Radau for very stiff or DAE-like; LSODA when you want the solver to decide.
+
+## Boundary-value problems: a brief detour
+
+For a two-point BVP $\dot y = f(t, y)$, $g_a(y(a)) = 0$, $g_b(y(b)) = 0$, two standard approaches:
+
+- **Shooting.** Guess the missing initial conditions, solve the IVP from $a$ to $b$, update by Newton on the terminal residual. Simple and effective; sensitive to the initial guess when the IVP is stiff or oscillatory.
+- **Finite differences / collocation.** Discretise $[a, b]$ into $N$ nodes, write the ODE as a system of nonlinear algebraic equations, solve by Newton. Robust, handles stiffness, scales to large $N$. `scipy.integrate.solve_bvp` implements Lobatto IIIa collocation and is usually the right tool.
+
+## Pitfalls
+
+1. **Treating RK45 as universally correct.** On a stiff system with $\mu \gtrsim 100$ it succeeds but spends 100× a BDF solver's work. Check `sol.nfev` after any slow solve.
+2. **Tolerance confusion.** `rtol` and `atol` combine as `atol + rtol * |y|`. For $|y| \to 0$, `atol` dominates. Set `atol` to the smallest value below which the component doesn't matter.
+3. **`dense_output=False` by default.** `solve_ivp` returns only the accepted mesh. For evaluation at arbitrary $t$, pass `t_eval=...` or `dense_output=True`.
+4. **Non-smooth $f$.** Discontinuities break the order conditions. Integrate in pieces using `events=...` to locate the switch.
+5. **Conservation laws.** Explicit RK does not preserve first integrals. For long-time integration of Hamiltonian systems (Kepler, molecular dynamics), use a symplectic integrator — leapfrog / Störmer–Verlet / Yoshida. `solve_ivp` does not ship one; see Hairer, Lubich & Wanner, *Geometric Numerical Integration*, 2006.
+6. **Silent step throttling.** A stiff problem on an explicit solver can fail silently by shrinking its step to near zero. Watch `sol.message` and `sol.status`.
+
+## Which method, when
+
+| Problem | Reach for |
+|---|---|
+| Smooth non-stiff IVP, general precision | `solve_ivp(..., method='RK45')` (default) |
+| Smooth non-stiff IVP, very tight tolerance | `solve_ivp(..., method='DOP853')` |
+| Stiff IVP, moderate precision | `solve_ivp(..., method='BDF')` |
+| Very stiff IVP or DAE-like | `solve_ivp(..., method='Radau')` |
+| Unknown stiffness regime | `solve_ivp(..., method='LSODA')` |
+| Conservative long-time integration | Symplectic integrator (external library, e.g. `scipy` does not ship one) |
+| Two-point boundary-value problem | `solve_bvp` (collocation) |
+| Delay or stochastic DE | External libraries (`jitcdde`, `sdeint`, `diffeqpy`) |
+
+## References
+
+- **Hairer, Ernst, Syvert P. Nørsett & Gerhard Wanner.** *Solving Ordinary Differential Equations I: Nonstiff Problems*, 2nd ed. Springer, 1993. The canonical reference for Runge–Kutta methods, order conditions, Butcher trees, and adaptive step-size control.
+- **Hairer, Ernst & Gerhard Wanner.** *Solving Ordinary Differential Equations II: Stiff and Differential-Algebraic Problems*, 2nd ed. Springer, 1996. The companion volume on stiffness, BDF, implicit RK, and DAEs.
+- **Hairer, Ernst, Christian Lubich & Gerhard Wanner.** *Geometric Numerical Integration*, 2nd ed. Springer, 2006. Symplectic and structure-preserving methods.
+- **Butcher, John C.** *Numerical Methods for Ordinary Differential Equations*, 3rd ed. Wiley, 2016. Complete treatment of RK methods from the inventor of Butcher tableaux.
+- **Burden, Richard L. & J. Douglas Faires.** *Numerical Analysis*. Cengage, 10th ed. 2016. Chapter 5 for an undergraduate-level treatment of RK, multistep, and stability.
+- **Dormand, J. R. & P. J. Prince.** "A family of embedded Runge–Kutta formulae." *Journal of Computational and Applied Mathematics*, 6(1):19–26, 1980. The original DOPRI5 paper behind `solve_ivp`'s default.
+- **SciPy documentation.** `scipy.integrate.solve_ivp` reference: <https://docs.scipy.org/doc/scipy/reference/generated/scipy.integrate.solve_ivp.html>.
+
+## Next
+
+Return to the [course home](../index.qmd), or try [Lab 1 · Three root-finders compared](../labs/01-root-finding.qmd) to put the first five lectures into practice.
